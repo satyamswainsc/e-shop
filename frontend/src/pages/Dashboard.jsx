@@ -1,0 +1,776 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  History as HistoryIcon,
+  Heart,
+  LogOut,
+  Search,
+  ShoppingCart,
+  Smartphone,
+  Tablet,
+  Watch,
+  Headphones,
+  Wifi,
+  Gamepad2,
+  Tv,
+  Cable,
+  X,
+  UserRound,
+} from "lucide-react";
+
+import ShopInfoSections from "../components/ShopInfoSections";
+import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
+import "./Dashboard.css";
+
+const API = "http://localhost:5000/api/products";
+
+const categories = [
+  { label: "Smartphones", icon: Smartphone, image: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?auto=format&fit=crop&w=240&q=80" },
+  { label: "Tablets", icon: Tablet, image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=240&q=80" },
+  { label: "Accessories", icon: Headphones, image: "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?auto=format&fit=crop&w=240&q=80" },
+  { label: "Wireless devices", icon: Watch, image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=240&q=80" },
+  { label: "Internet", icon: Wifi, image: "https://images.unsplash.com/photo-1606904825846-647eb07f5be2?auto=format&fit=crop&w=240&q=80" },
+  { label: "Gaming", icon: Gamepad2, image: "https://images.unsplash.com/photo-1592840496694-26d035b52b48?auto=format&fit=crop&w=240&q=80" },
+  { label: "TV & Audio", icon: Tv, image: "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=240&q=80" },
+  { label: "Chargers", icon: Cable, image: "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=240&q=80" },
+  { label: "Smart Home", icon: Wifi, image: "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=240&q=80" },
+  { label: "Power banks", icon: Cable, image: "https://images.unsplash.com/photo-1609592806596-b43bada9f2f2?auto=format&fit=crop&w=240&q=80" },
+];
+
+const heroSlides = [
+  {
+    eyebrow: "THE NEW GENERATION",
+    title: "Meet your next\nbig upgrade",
+    copy: "Discover the latest devices and exclusive online offers.",
+    action: "Shop smartphones",
+    image: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?auto=format&fit=crop&w=1000&q=85",
+    theme: "mint",
+  },
+  {
+    eyebrow: "MORE WAYS TO CONNECT",
+    title: "Smart tech for\nevery day",
+    copy: "Find the accessories and devices that fit your life.",
+    action: "Explore devices",
+    image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=1000&q=85",
+    theme: "lilac",
+  },
+  {
+    eyebrow: "E-SHOP PICKS",
+    title: "Your favorites,\nall in one place",
+    copy: "Browse top brands and best-selling products.",
+    action: "See best sellers",
+    image: "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?auto=format&fit=crop&w=1000&q=85",
+    theme: "peach",
+  },
+];
+
+const brands = ["Apple", "Huawei", "Samsung", "Xiaomi"];
+const filters = ["All", ...brands];
+
+function getRecentSearches() {
+  try {
+    const saved = window.sessionStorage.getItem("eshop.recent-searches");
+    const searches = saved ? JSON.parse(saved) : [];
+    return Array.isArray(searches) ? searches.filter((item) => typeof item === "string") : [];
+  } catch (error) {
+    console.warn("Unable to load recent searches", error);
+    return [];
+  }
+}
+
+function ProductCard({
+  product,
+  wished,
+  compared,
+  onWishlist,
+  onCompare,
+  onBuy,
+}) {
+  return (
+    <article className="product-card">
+      <div className="product-art">
+        <img
+          src={product.image}
+          alt={product.title}
+          loading="lazy"
+          onError={(event) => {
+            event.currentTarget.style.visibility = "hidden";
+          }}
+        />
+        <span className="product-badge">{product.badge}</span>
+        <div className="product-tools">
+          <button
+            type="button"
+            className={wished ? "icon-button selected" : "icon-button"}
+            aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
+            onClick={() => onWishlist(product)}
+          >
+            <Heart size={16} fill={wished ? "currentColor" : "none"} />
+          </button>
+          <button
+            type="button"
+            className={compared ? "icon-button selected" : "icon-button"}
+            aria-label={compared ? "Remove from comparison" : "Add to comparison"}
+            onClick={() => onCompare(product)}
+          >
+            {compared ? <Check size={16} /> : <span className="compare-mark">⇄</span>}
+          </button>
+        </div>
+      </div>
+      <div className="product-info">
+        <span className="product-brand">{product.brand}</span>
+        <h3 title={product.title}>{product.title}</h3>
+        <div className="product-rating" aria-label={`${product.rating} out of 5 stars`}>
+          <span aria-hidden="true">★</span> {product.rating}
+        </div>
+        <div className="product-price-row">
+          {product.originalPrice > product.price && (
+            <del>{product.originalPrice.toLocaleString("en-US")} TND</del>
+          )}
+          <strong>{product.price.toLocaleString("en-US")} TND</strong>
+        </div>
+        <button type="button" className="buy-button" onClick={() => onBuy(product)}>
+          Buy now
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function Dashboard() {
+  const navigate = useNavigate();
+  const searchInputRef = useRef(null);
+  const phoneRowRef = useRef(null);
+  const bestRowRef = useRef(null);
+
+  const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState("");
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [brandFilter, setBrandFilter] = useState("All");
+  const [bestBrandFilter, setBestBrandFilter] = useState("All");
+  const [searchText, setSearchText] = useState("");
+  const [recentSearches, setRecentSearches] = useState(getRecentSearches);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [wishlist, setWishlist] = useState([]);
+  const [comparison, setComparison] = useState(getComparisonIds);
+  const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    axios
+      .get(API)
+      .then(({ data }) => {
+        if (!Array.isArray(data)) {
+          throw new Error("The product service returned an invalid response.");
+        }
+        if (active) setProducts(data);
+      })
+      .catch((error) => {
+        if (active) {
+          setProductsError(
+            error.response?.data?.message ||
+              error.message ||
+              "Products could not be loaded. Please try again later."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setProductsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const smartphoneProducts = useMemo(
+    () =>
+      products.filter(
+        (product) =>
+          product.category === "Smartphones" &&
+          (brandFilter === "All" || product.brand === brandFilter)
+      ),
+    [brandFilter, products]
+  );
+
+  const bestProducts = products
+    .filter((product) => bestBrandFilter === "All" || product.brand === bestBrandFilter)
+    .slice(0, 8);
+  const suggestions = useMemo(() => {
+    const search = searchText.trim().toLowerCase();
+    if (!search) return [];
+
+    return products
+      .filter((product) =>
+        `${product.title} ${product.brand} ${product.category}`
+          .toLowerCase()
+          .includes(search)
+      )
+      .slice(0, 6);
+  }, [products, searchText]);
+
+  function showToast(message) {
+    setToast(message);
+  }
+
+  function logout() {
+    localStorage.removeItem("token");
+    navigate("/login", { replace: true });
+  }
+
+  function scrollToSection(id) {
+    document.getElementById(id)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+
+  function scrollCarousel(ref, direction) {
+    ref.current?.scrollBy({
+      left: direction * Math.max(ref.current.clientWidth * 0.8, 280),
+      behavior: "smooth",
+    });
+  }
+
+  function toggleWishlist(product) {
+    const alreadyWished = wishlist.includes(product.id);
+    setWishlist((current) =>
+      alreadyWished
+        ? current.filter((id) => id !== product.id)
+        : [...current, product.id]
+    );
+    showToast(
+      alreadyWished
+        ? `${product.title} removed from your wishlist`
+        : `${product.title} added to your wishlist`
+    );
+  }
+
+  function toggleComparison(product) {
+    const alreadyCompared = comparison.includes(product.id);
+    let next;
+
+    if (alreadyCompared) {
+      next = comparison.filter((id) => id !== product.id);
+    } else if (comparison.length >= 2) {
+      showToast("You can compare up to two products at a time");
+      return;
+    } else {
+      next = [...comparison, product.id];
+    }
+
+    try {
+      saveComparisonIds(next);
+      setComparison(next);
+      showToast(
+        alreadyCompared
+          ? "Product removed from comparison"
+          : `${product.title} added to comparison`
+      );
+    } catch (error) {
+      console.error("Unable to save comparison list", error);
+      showToast("Unable to update your comparison list");
+    }
+  }
+
+  function submitSearch(value = searchText) {
+    const term = value.trim();
+    if (!term) return;
+
+    const nextSearches = [
+      term,
+      ...recentSearches.filter(
+        (item) => item.toLowerCase() !== term.toLowerCase()
+      ),
+    ].slice(0, 6);
+    setRecentSearches(nextSearches);
+    try {
+      window.sessionStorage.setItem(
+        "eshop.recent-searches",
+        JSON.stringify(nextSearches)
+      );
+    } catch (error) {
+      console.warn("Unable to save recent searches", error);
+    }
+    setSearchOpen(false);
+    const matchingProduct = products.find(
+      (product) => product.title.toLowerCase() === term.toLowerCase()
+    );
+    if (matchingProduct) {
+      navigate(`/products/${matchingProduct.id}`);
+      return;
+    }
+    navigate(`/products?q=${encodeURIComponent(term)}`);
+  }
+
+  function removeRecentSearch(value) {
+    const nextSearches = recentSearches.filter((item) => item !== value);
+    setRecentSearches(nextSearches);
+    try {
+      window.sessionStorage.setItem(
+        "eshop.recent-searches",
+        JSON.stringify(nextSearches)
+      );
+    } catch (error) {
+      console.warn("Unable to save recent searches", error);
+    }
+  }
+
+  function selectCategory(category) {
+    const listingCategories = {
+      Smartphones: "Telephones",
+      "Wireless devices": "Connected Objects",
+      Internet: "Connectivity",
+      "Smart Home": "Connected Objects",
+      "Power banks": "Accessories",
+      Gaming: "Accessories",
+      "TV & Audio": "Accessories",
+      Chargers: "Accessories",
+    };
+    const selectedCategory = listingCategories[category] || category;
+    navigate(`/products?category=${encodeURIComponent(selectedCategory)}`);
+  }
+
+  function shopForFibreBox() {
+    navigate("/products?q=Fibre%20Box");
+  }
+
+  function closeSearch() {
+    setSearchOpen(false);
+    searchInputRef.current?.blur();
+  }
+
+  const currentSlide = heroSlides[activeSlide];
+
+  return (
+    <div className="shop-page">
+      <header className="shop-header">
+        <div className="top-navigation">
+          <div className="top-navigation-inner">
+            <div className="audience-tabs">
+              <button type="button" className="active">Personal</button>
+            </div>
+          </div>
+        </div>
+
+        <div className="main-navigation">
+          <button
+            type="button"
+            className="shop-logo"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          >
+            E-Shop
+          </button>
+
+          <div className="header-actions">
+            <div
+              className="account-menu-wrap"
+              onMouseEnter={() => setAccountOpen(true)}
+              onMouseLeave={() => setAccountOpen(false)}
+            >
+              <button
+                type="button"
+                className="account-trigger"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen((open) => !open)}
+              >
+                <UserRound size={17} />
+                <span>My Account</span>
+                <ChevronDown size={12} />
+              </button>
+              {accountOpen && (
+                <div className="account-dropdown">
+                  {["My Cart", "My Wishlist", "Comparison List", "Order History"].map((item) => (
+                    <button
+                      type="button"
+                      key={item}
+                      onClick={() => {
+                        setAccountOpen(false);
+                        if (item === "Comparison List") {
+                          navigate("/compare");
+                          return;
+                        }
+                        showToast(`${item} will be available in the next step`);
+                      }}
+                    >
+                      {item}
+                      {item === "My Wishlist" && wishlist.length > 0 && (
+                        <span className="menu-count">{wishlist.length}</span>
+                      )}
+                      {item === "Comparison List" && comparison.length > 0 && (
+                        <span className="menu-count">{comparison.length}</span>
+                      )}
+                    </button>
+                  ))}
+                  <button type="button" className="logout-item" onClick={logout}>
+                    <LogOut size={14} /> Logout
+                  </button>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="header-cart"
+              aria-label="My cart"
+              onClick={() => showToast("Your cart is coming soon")}
+            >
+              <ShoppingCart size={18} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className={`hero-banner hero-${currentSlide.theme}`} aria-label="Featured promotion">
+          <div className="hero-content">
+            <span className="hero-eyebrow">{currentSlide.eyebrow}</span>
+            <h1>{currentSlide.title.split("\n").map((line) => <span key={line}>{line}</span>)}</h1>
+            <p>{currentSlide.copy}</p>
+            <button
+              type="button"
+              className="hero-action"
+              onClick={() => scrollToSection("smartphones")}
+            >
+              {currentSlide.action} <ArrowRight size={15} />
+            </button>
+          </div>
+          <div className="hero-art">
+            <span className="hero-orbit hero-orbit-one" />
+            <span className="hero-orbit hero-orbit-two" />
+            <img src={currentSlide.image} alt="" />
+          </div>
+          <button
+            type="button"
+            className="hero-arrow hero-prev"
+            aria-label="Previous promotion"
+            onClick={() => setActiveSlide((current) => (current + heroSlides.length - 1) % heroSlides.length)}
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <button
+            type="button"
+            className="hero-arrow hero-next"
+            aria-label="Next promotion"
+            onClick={() => setActiveSlide((current) => (current + 1) % heroSlides.length)}
+          >
+            <ChevronRight size={20} />
+          </button>
+          <div className="hero-dots" aria-label="Choose promotion">
+            {heroSlides.map((slide, index) => (
+              <button
+                type="button"
+                key={slide.eyebrow}
+                className={activeSlide === index ? "active" : ""}
+                aria-label={`Show promotion ${index + 1}`}
+                onClick={() => setActiveSlide(index)}
+              />
+            ))}
+          </div>
+        </section>
+
+        <div className="catalog-content">
+          <section className="category-section" id="categories">
+            <div className="section-heading category-heading-row">
+              <h2>Shop by product <button type="button" onClick={() => navigate("/products")}>View all</button></h2>
+              <div className="search-wrap">
+                <form
+                  className="catalog-search"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    submitSearch();
+                  }}
+                >
+                  <Search size={17} />
+                  <input
+                    ref={searchInputRef}
+                    value={searchText}
+                    placeholder="Search anything..."
+                    aria-label="Search products"
+                    onFocus={() => setSearchOpen(true)}
+                    onChange={(event) => setSearchText(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") closeSearch();
+                    }}
+                  />
+                  {searchText && (
+                    <button
+                      type="button"
+                      className="clear-search"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setSearchText("");
+                        setSearchOpen(true);
+                      }}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </form>
+
+                {searchOpen && (
+                  <div className="search-popover">
+                    <button
+                      type="button"
+                      className="close-search"
+                      aria-label="Close search suggestions"
+                      onClick={closeSearch}
+                    >
+                      <X size={15} />
+                    </button>
+                    {searchText.trim() ? (
+                      suggestions.length > 0 ? (
+                        <>
+                          <h3>Suggestions</h3>
+                          <div className="suggestion-list">
+                            {suggestions.map((product) => (
+                              <button
+                                type="button"
+                                className="suggestion-item"
+                                key={product.id}
+                                onClick={() => submitSearch(product.title)}
+                              >
+                                <img src={product.image} alt="" />
+                                <span>
+                                  <strong>{product.title}</strong>
+                                  <small>{product.brand} · {product.category}</small>
+                                </span>
+                                <ArrowRight size={15} />
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="search-empty">
+                          <span className="search-empty-icon"><Search size={17} /></span>
+                          <strong>You have entered a wrong search</strong>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchText("");
+                              setSearchOpen(false);
+                            }}
+                          >
+                            Continue shopping
+                          </button>
+                        </div>
+                      )
+                    ) : recentSearches.length > 0 ? (
+                      <>
+                        <h3>Recent search</h3>
+                        <div className="recent-list">
+                          {recentSearches.map((item) => (
+                            <div className="recent-item" key={item}>
+                              <button type="button" onClick={() => submitSearch(item)}>
+                                <HistoryIcon />
+                                {item}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Remove ${item} from recent searches`}
+                                onClick={() => removeRecentSearch(item)}
+                              >
+                                <X size={15} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="search-empty no-recent">
+                        <span className="search-empty-icon"><Search size={17} /></span>
+                        <strong>No recent searches found</strong>
+                        <small>Start typing to find what you’re looking for.</small>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="category-row">
+              {categories.map(({ label, icon: Icon, image }) => (
+                <button
+                  type="button"
+                  className="category-item"
+                  key={label}
+                  onClick={() => selectCategory(label)}
+                >
+                  <span className="category-image">
+                    <img src={image} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
+                    <Icon className="category-fallback" size={27} />
+                  </span>
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="product-section" id="smartphones">
+            <div className="section-heading product-heading-row">
+              <h2>Smartphones 5G <button type="button" onClick={() => navigate("/products?category=Telephones")}>View all</button></h2>
+              <div className="filter-row" aria-label="Filter smartphones by brand">
+                {filters.map((brand) => (
+                  <button
+                    type="button"
+                    key={brand}
+                    className={brandFilter === brand ? "filter-pill active" : "filter-pill"}
+                    onClick={() => setBrandFilter(brand)}
+                  >
+                    {brand}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {productsError ? (
+              <div className="catalog-message error-message">{productsError}</div>
+            ) : productsLoading ? (
+              <div className="catalog-message">Loading products…</div>
+            ) : smartphoneProducts.length === 0 ? (
+              <div className="catalog-message">No products found. Try another brand or search.</div>
+            ) : (
+              <>
+                <div className="carousel-shell">
+                  <div className="product-row" ref={phoneRowRef}>
+                    {smartphoneProducts.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        wished={wishlist.includes(product.id)}
+                        compared={comparison.includes(product.id)}
+                        onWishlist={toggleWishlist}
+                        onCompare={toggleComparison}
+                        onBuy={(product) => navigate(`/products/${product.id}`)}
+                      />
+                    ))}
+                  </div>
+                  <button type="button" className="carousel-arrow left" aria-label="Scroll products left" onClick={() => scrollCarousel(phoneRowRef, -1)}>
+                    <ChevronLeft size={17} />
+                  </button>
+                  <button type="button" className="carousel-arrow right" aria-label="Scroll products right" onClick={() => scrollCarousel(phoneRowRef, 1)}>
+                    <ChevronRight size={17} />
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="box-promo" aria-label="Fibre Box offer">
+            <div className="box-promo-copy">
+              <h2>Choose your Box !</h2>
+              <p>The suitable fixed Internet solution for you.</p>
+              <button type="button" onClick={shopForFibreBox}>Discover</button>
+            </div>
+            <div className="box-promo-art" aria-hidden="true">
+              <img src="https://images.unsplash.com/photo-1606904825846-647eb07f5be2?auto=format&fit=crop&w=320&q=85" alt="" />
+              <img src="https://images.unsplash.com/photo-1606904825846-647eb07f5be2?auto=format&fit=crop&w=320&q=85" alt="" />
+              <img src="https://images.unsplash.com/photo-1606904825846-647eb07f5be2?auto=format&fit=crop&w=320&q=85" alt="" />
+            </div>
+          </section>
+
+          <section className="brand-section">
+            <div className="section-heading">
+              <h2>Shop by brand</h2>
+            </div>
+            <div className="brand-row">
+              {brands.map((brand) => (
+                <button
+                  type="button"
+                  key={brand}
+                  className={brandFilter === brand ? "brand-tile active" : "brand-tile"}
+                  onClick={() => {
+                    navigate(`/products?brand=${encodeURIComponent(brand)}`);
+                  }}
+                >
+                  <span className={`brand-emblem ${brand.toLowerCase()}`}>{brand === "Apple" ? "●" : brand[0]}</span>
+                  <strong>{brand}</strong>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="product-section best-section" id="best-for-you">
+            <div className="section-heading product-heading-row">
+              <h2>The best for you <button type="button" onClick={() => navigate("/products")}>View all</button></h2>
+              <div className="filter-row">
+                {filters.map((brand) => (
+                  <button
+                    type="button"
+                    key={brand}
+                    className={(bestBrandFilter === brand ? "filter-pill active" : "filter-pill")}
+                    onClick={() => setBestBrandFilter(brand)}
+                  >
+                    {brand}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {productsError ? (
+              <div className="catalog-message error-message">{productsError}</div>
+            ) : productsLoading ? (
+              <div className="catalog-message">Loading products…</div>
+            ) : bestProducts.length === 0 ? (
+              <div className="catalog-message">No products available for this search.</div>
+            ) : (
+              <div className="carousel-shell">
+                <div className="product-row" ref={bestRowRef}>
+                  {bestProducts.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      wished={wishlist.includes(product.id)}
+                      compared={comparison.includes(product.id)}
+                      onWishlist={toggleWishlist}
+                      onCompare={toggleComparison}
+                      onBuy={(product) => navigate(`/products/${product.id}`)}
+                    />
+                  ))}
+                </div>
+                <button type="button" className="carousel-arrow left" aria-label="Scroll products left" onClick={() => scrollCarousel(bestRowRef, -1)}>
+                  <ChevronLeft size={17} />
+                </button>
+                <button type="button" className="carousel-arrow right" aria-label="Scroll products right" onClick={() => scrollCarousel(bestRowRef, 1)}>
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+            )}
+          </section>
+
+          <ShopInfoSections />
+        </div>
+      </main>
+
+      <footer className="shop-footer">
+        <span className="shop-logo footer-logo">E-Shop</span>
+        <span>© 2026 E-Shop Tunisia. All rights reserved.</span>
+      </footer>
+
+      {toast && (
+        <div className="shop-toast" role="status">
+          <Check size={16} />
+          <span>{toast}</span>
+          <button type="button" aria-label="Dismiss notification" onClick={() => setToast("")}>
+            <X size={15} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Dashboard;

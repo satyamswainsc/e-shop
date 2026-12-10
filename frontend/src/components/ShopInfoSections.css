@@ -1,0 +1,126 @@
+.shop-info-sections {
+  max-width: 1040px;
+  margin: 40px auto 38px;
+}
+
+.shop-info-offers h2,
+.shop-info-faq h2 {
+  margin: 0 0 14px;
+  color: #19212d;
+  font-size: 17px;
+  font-weight: 750;
+  text-align: center;
+}
+
+.shop-info-faq {
+  margin-top: 30px;
+}
+
+.shop-info-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.shop-info-item {
+  overflow: hidden;
+  border: 1px solid #e5e8ec;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.shop-info-item > button {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border: 0;
+  background: #fff;
+  color: #293341;
+  text-align: left;
+}
+
+.shop-info-item > button strong {
+  flex: 1;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.shop-info-item > button > svg {
+  color: #78828e;
+  transition: transform 0.16s;
+}
+
+.shop-info-item > button > svg.rotated {
+  transform: rotate(180deg);
+}
+
+.shop-info-icon {
+  flex: 0 0 auto;
+  color: #ed0017 !important;
+}
+
+.shop-info-content {
+  padding: 0 38px 10px;
+}
+
+.shop-info-content p,
+.shop-faq-item > p {
+  margin: 0;
+  color: #78828e;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.shop-payment-marks {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 3px 6px;
+  border: 1px solid #e5e8ec;
+  border-radius: 3px;
+  background: #fff;
+  color: #42526a;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.shop-faq-item > button {
+  min-height: 40px;
+  padding: 9px 13px;
+}
+
+.shop-faq-item > button span {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #f2f3f5;
+  color: #697481;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.shop-faq-item > button span.open {
+  background: #ed0017;
+  color: #fff;
+}
+
+.shop-faq-item > p {
+  padding: 0 13px 12px;
+  white-space: pre-line;
+}
+
+@media (max-width: 600px) {
+  .shop-info-sections {
+    margin: 28px auto;
+  }
+
+  .shop-info-offers h2,
+  .shop-info-faq h2 {
+    font-size: 15px;
+  }
+}
