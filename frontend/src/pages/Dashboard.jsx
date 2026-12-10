@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
@@ -10,6 +10,8 @@ import {
   History as HistoryIcon,
   Heart,
   LogOut,
+  Pause,
+  Play,
   Search,
   ShoppingCart,
   Smartphone,
@@ -153,6 +155,14 @@ function Dashboard() {
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState("");
   const [activeSlide, setActiveSlide] = useState(0);
+  const [previousSlide, setPreviousSlide] = useState(null);
+  const [isAutoplayPaused, setIsAutoplayPaused] = useState(false);
+  const [isHeroHovered, setIsHeroHovered] = useState(false);
+  const [isHeroFocused, setIsHeroFocused] = useState(false);
+  const [isPageVisible, setIsPageVisible] = useState(() => !document.hidden);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
   const [brandFilter, setBrandFilter] = useState("All");
   const [bestBrandFilter, setBestBrandFilter] = useState("All");
   const [searchText, setSearchText] = useState("");
@@ -162,6 +172,47 @@ function Dashboard() {
   const [wishlist, setWishlist] = useState([]);
   const [comparison, setComparison] = useState(getComparisonIds);
   const [toast, setToast] = useState("");
+
+  const changeSlide = useCallback((nextSlide) => {
+    if (nextSlide === activeSlide) return;
+    setPreviousSlide(activeSlide);
+    setActiveSlide(nextSlide);
+  }, [activeSlide]);
+  const isControlPaused =
+    isAutoplayPaused ||
+    isHeroFocused ||
+    !isPageVisible ||
+    prefersReducedMotion;
+  const isRotationPaused = isControlPaused || isHeroHovered;
+  const shouldAutoplay = !isRotationPaused;
+
+  useEffect(() => {
+    if (!shouldAutoplay) return undefined;
+    const timer = window.setTimeout(
+      () => changeSlide((activeSlide + 1) % heroSlides.length),
+      6500
+    );
+    return () => window.clearTimeout(timer);
+  }, [activeSlide, changeSlide, shouldAutoplay]);
+
+  useEffect(() => {
+    if (previousSlide === null) return undefined;
+    const timer = window.setTimeout(() => setPreviousSlide(null), 700);
+    return () => window.clearTimeout(timer);
+  }, [activeSlide, previousSlide]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => setIsPageVisible(!document.hidden);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
+
+  useEffect(() => {
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const handleMotionChange = (event) => setPrefersReducedMotion(event.matches);
+    motionPreference.addEventListener("change", handleMotionChange);
+    return () => motionPreference.removeEventListener("change", handleMotionChange);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -436,8 +487,45 @@ function Dashboard() {
       </header>
 
       <main>
-        <section className={`hero-banner hero-${currentSlide.theme}`} aria-label="Featured promotion">
-          <div className="hero-content">
+        <section
+          className="hero-banner"
+          aria-label="Featured promotion"
+          aria-roledescription="carousel"
+          onMouseEnter={() => setIsHeroHovered(true)}
+          onMouseLeave={() => setIsHeroHovered(false)}
+          onFocusCapture={(event) => {
+            setIsHeroFocused(
+              !event.target.closest(".hero-rotation-toggle")
+            );
+          }}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setIsHeroFocused(false);
+            }
+          }}
+        >
+          {previousSlide === null ? (
+            <div className={`hero-background hero-${currentSlide.theme}`} aria-hidden="true" />
+          ) : (
+            <>
+              <div
+                className={`hero-background hero-${heroSlides[previousSlide].theme} hero-background-out`}
+                aria-hidden="true"
+              />
+              <div
+                key={activeSlide}
+                className={`hero-background hero-${currentSlide.theme} hero-background-in`}
+                aria-hidden="true"
+              />
+            </>
+          )}
+          <div
+            className="hero-content"
+            key={`hero-content-${activeSlide}`}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${activeSlide + 1} of ${heroSlides.length}`}
+          >
             <span className="hero-eyebrow">{currentSlide.eyebrow}</span>
             <h1>{currentSlide.title.split("\n").map((line) => <span key={line}>{line}</span>)}</h1>
             <p>{currentSlide.copy}</p>
@@ -449,7 +537,7 @@ function Dashboard() {
               {currentSlide.action} <ArrowRight size={15} />
             </button>
           </div>
-          <div className="hero-art">
+          <div className="hero-art" key={`hero-art-${activeSlide}`}>
             <span className="hero-orbit hero-orbit-one" />
             <span className="hero-orbit hero-orbit-two" />
             <img src={currentSlide.image} alt="" />
@@ -458,7 +546,7 @@ function Dashboard() {
             type="button"
             className="hero-arrow hero-prev"
             aria-label="Previous promotion"
-            onClick={() => setActiveSlide((current) => (current + heroSlides.length - 1) % heroSlides.length)}
+            onClick={() => changeSlide((activeSlide + heroSlides.length - 1) % heroSlides.length)}
           >
             <ChevronLeft size={20} />
           </button>
@@ -466,7 +554,7 @@ function Dashboard() {
             type="button"
             className="hero-arrow hero-next"
             aria-label="Next promotion"
-            onClick={() => setActiveSlide((current) => (current + 1) % heroSlides.length)}
+            onClick={() => changeSlide((activeSlide + 1) % heroSlides.length)}
           >
             <ChevronRight size={20} />
           </button>
@@ -477,10 +565,35 @@ function Dashboard() {
                 key={slide.eyebrow}
                 className={activeSlide === index ? "active" : ""}
                 aria-label={`Show promotion ${index + 1}`}
-                onClick={() => setActiveSlide(index)}
+                aria-current={activeSlide === index ? "true" : undefined}
+                onClick={() => changeSlide(index)}
               />
             ))}
           </div>
+          <button
+            type="button"
+            className="hero-rotation-toggle"
+            aria-label={
+              prefersReducedMotion
+                ? "Automatic slide rotation is disabled by your motion preference"
+                : isControlPaused
+                  ? "Resume automatic slide rotation"
+                  : "Pause automatic slide rotation"
+            }
+            aria-pressed={isAutoplayPaused}
+            disabled={prefersReducedMotion}
+            onClick={() => {
+              if (isControlPaused) {
+                setIsAutoplayPaused(false);
+                setIsHeroHovered(false);
+                setIsHeroFocused(false);
+              } else {
+                setIsAutoplayPaused(true);
+              }
+            }}
+          >
+            {isControlPaused ? <Play size={13} /> : <Pause size={13} />}
+          </button>
         </section>
 
         <div className="catalog-content">
