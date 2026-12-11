@@ -3,30 +3,22 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import {
   Check,
-  ChevronDown,
   Heart,
+  Image as ImageIcon,
   Search,
   ShoppingCart,
-  UserRound,
   X,
 } from "lucide-react";
 
+import AccountMenu from "../components/AccountMenu";
 import ShopInfoSections from "../components/ShopInfoSections";
+import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
 import "./ProductListing.css";
 
 const API = "http://localhost:5000/api/products";
+const CUSTOMER_API = "http://localhost:5000/api";
 const PRICE_LIMIT = 5000;
-const brandOptions = [
-  "Apple",
-  "E-Shop",
-  "Huawei",
-  "Motorola",
-  "OnePlus",
-  "Samsung",
-  "Sony",
-  "Xiaomi",
-];
 const categoryOptions = [
   "Accessories",
   "Connected Objects",
@@ -34,6 +26,13 @@ const categoryOptions = [
   "Tablets",
   "Telephones",
 ];
+const categoryProductTypes = {
+  Accessories: ["accessories", "chargers", "gaming", "tv & audio"],
+  "Connected Objects": ["wireless devices", "smart home", "power banks"],
+  Connectivity: ["internet"],
+  Tablets: ["tablets"],
+  Telephones: ["smartphones"],
+};
 const categoryTitles = {
   Accessories: "Accessories",
   "Connected Objects": "Connected Objects",
@@ -62,14 +61,76 @@ function ProductListing() {
   const newArrivalsOnly = searchParams.get("new") === "true";
 
   const [products, setProducts] = useState([]);
+  const [catalogProducts, setCatalogProducts] = useState([]);
+  const [brandOptionsLoading, setBrandOptionsLoading] = useState(true);
+  const [brandOptionsError, setBrandOptionsError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [visibleCount, setVisibleCount] = useState(12);
   const [wishlist, setWishlist] = useState([]);
+  const [wishlistActionId, setWishlistActionId] = useState("");
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState(getComparisonIds);
   const [toast, setToast] = useState("");
+  const [toastKind, setToastKind] = useState("success");
   const loadMoreRef = useRef(null);
+  const productGridRef = useRef(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    axios
+      .get(API, { signal: controller.signal })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) {
+          throw new Error("The catalog service returned an invalid response.");
+        }
+        setCatalogProducts(data);
+        setBrandOptionsError("");
+      })
+      .catch((requestError) => {
+        if (!axios.isCancel(requestError)) {
+          const message =
+            requestError.response?.data?.message ||
+            requestError.message ||
+            "Available brands could not be loaded.";
+          setBrandOptionsError(message);
+          setToastKind("error");
+          setToast(message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBrandOptionsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    axios
+      .get(`${CUSTOMER_API}/wishlist`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!Array.isArray(data.items)) {
+          throw new Error("The wishlist service returned an invalid response.");
+        }
+        setWishlist(data.items.map((item) => item.id));
+      })
+      .catch((requestError) => {
+        if (!axios.isCancel(requestError)) {
+          setToastKind("error");
+          setToast(
+            requestError.response?.data?.message || "Your wishlist could not be loaded."
+          );
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -111,7 +172,7 @@ function ProductListing() {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = window.setTimeout(() => setToast(""), 3000);
+    const timer = window.setTimeout(() => setToast(""), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -136,6 +197,50 @@ function ProductListing() {
         ? "Exclusive Devices"
         : "Exclusive Devices";
 
+  const brandOptions = useMemo(() => {
+    const relevantCategories = new Set(
+      selectedCategories.flatMap(
+        (category) => categoryProductTypes[category] || [category.toLowerCase()]
+      )
+    );
+    const brands = new Set(
+      catalogProducts
+        .filter((product) => {
+          const price = Number(product.price);
+          if (minimum && price < Number(minimum)) return false;
+          if (maximum && price > Number(maximum)) return false;
+
+          if (query.trim()) return true;
+          if (
+            selectedCategories.length > 0 &&
+            !relevantCategories.has(String(product.category).toLowerCase())
+          ) {
+            return false;
+          }
+          if (
+            newArrivalsOnly &&
+            String(product.badge).toLowerCase() !== "new"
+          ) {
+            return false;
+          }
+          return true;
+        })
+        .map((product) => product.brand)
+        .filter(Boolean)
+    );
+
+    selectedBrands.forEach((brand) => brands.add(brand));
+    return [...brands].sort((first, second) => first.localeCompare(second));
+  }, [
+    catalogProducts,
+    maximum,
+    minimum,
+    newArrivalsOnly,
+    query,
+    selectedBrands,
+    selectedCategories,
+  ]);
+
   const visibleProducts = useMemo(
     () => products.slice(0, visibleCount),
     [products, visibleCount]
@@ -143,6 +248,19 @@ function ProductListing() {
 
   function updateParams(updates) {
     const next = new URLSearchParams(searchParams);
+    const searchWasUpdated = Object.prototype.hasOwnProperty.call(updates, "q");
+    const applyingSearch =
+      searchWasUpdated && Boolean(String(updates.q || "").trim());
+    const applyingFilter = ["brand", "category", "new"].some((key) =>
+      Object.prototype.hasOwnProperty.call(updates, key)
+    );
+
+    if (applyingSearch) {
+      ["brand", "category", "new"].forEach((key) => next.delete(key));
+    } else if (applyingFilter) {
+      next.delete("q");
+    }
+
     Object.entries(updates).forEach(([key, value]) => {
       if (value === "" || value === null || value === undefined) {
         next.delete(key);
@@ -188,18 +306,49 @@ function ProductListing() {
     setSearchParams(new URLSearchParams(), { replace: true });
   }
 
-  function toggleWishlist(product) {
+  function showToast(message, kind = "success") {
+    setToastKind(kind);
+    setToast(message);
+  }
+
+  async function toggleWishlist(product) {
+    if (wishlistActionId) return;
     const alreadySaved = wishlist.includes(product.id);
-    setWishlist((current) =>
-      alreadySaved
-        ? current.filter((id) => id !== product.id)
-        : [...current, product.id]
-    );
-    setToast(
-      alreadySaved
-        ? `${product.title} removed from your wishlist`
-        : `${product.title} added to your wishlist`
-    );
+    setWishlistActionId(product.id);
+
+    try {
+      if (alreadySaved) {
+        await axios.delete(
+          `${CUSTOMER_API}/wishlist/${encodeURIComponent(product.id)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+            },
+          }
+        );
+        setWishlist((current) => current.filter((id) => id !== product.id));
+        showToast(`${product.title} removed from your wishlist`);
+      } else {
+        await axios.post(
+          `${CUSTOMER_API}/wishlist/${encodeURIComponent(product.id)}`,
+          {},
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+            },
+          }
+        );
+        setWishlist((current) => [...new Set([...current, product.id])]);
+        showToast(`${product.title} added to your wishlist`);
+      }
+    } catch (requestError) {
+      showToast(
+        requestError.response?.data?.message || "Your wishlist could not be updated.",
+        "error"
+      );
+    } finally {
+      setWishlistActionId("");
+    }
   }
 
   function toggleCompare(product) {
@@ -211,7 +360,7 @@ function ProductListing() {
     } else if (compareIds.length < 2) {
       next = [...compareIds, product.id];
     } else {
-      setToast("Choose up to two products to compare");
+      showToast("Choose up to two products to compare", "error");
       return;
     }
 
@@ -220,9 +369,41 @@ function ProductListing() {
       setCompareIds(next);
     } catch (error) {
       console.error("Unable to save comparison list", error);
-      setToast("Unable to update your comparison list");
+      showToast("Unable to update your comparison list", "error");
     }
   }
+
+  function removeCompareById(productId) {
+    try {
+      const next = compareIds.filter((id) => id !== productId);
+      saveComparisonIds(next);
+      setCompareIds(next);
+    } catch (error) {
+      console.error("Unable to save comparison list", error);
+      showToast("Unable to update your comparison list", "error");
+    }
+  }
+
+  function clearComparison() {
+    try {
+      saveComparisonIds([]);
+      setCompareIds([]);
+    } catch (error) {
+      console.error("Unable to clear comparison list", error);
+      showToast("Unable to update your comparison list", "error");
+    }
+  }
+
+  function focusProductGrid() {
+    productGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const comparisonProducts = compareIds.map(
+    (id) =>
+      catalogProducts.find((product) => product.id === id) ||
+      products.find((product) => product.id === id) ||
+      null
+  );
 
   const hasFilters =
     Boolean(query) ||
@@ -234,7 +415,7 @@ function ProductListing() {
     newArrivalsOnly;
 
   return (
-    <div className="listing-page">
+    <div className={`listing-page${compareMode && compareIds.length ? " comparison-tray-open" : ""}`}>
       <header className="listing-header">
         <div className="listing-topline">
           <div className="listing-header-inner">
@@ -246,12 +427,8 @@ function ProductListing() {
             E-Shop
           </button>
           <div className="listing-header-actions">
-            <button
-              type="button"
-              onClick={() => setToast("My Account options are available from the dashboard")}
-            >
-              <UserRound size={16} /> <span>My Account</span> <ChevronDown size={12} />
-            </button>
+            <AccountMenu
+            />
             <button
               type="button"
               aria-label="My cart"
@@ -267,7 +444,15 @@ function ProductListing() {
         <div className="listing-breadcrumb">
           <button type="button" onClick={() => navigate("/dashboard")}>Homepage</button>
           <span>›</span>
-          <span>Exclusive Devices</span>
+          {query.trim() ? (
+            <>
+              <button type="button" onClick={() => navigate("/dashboard")}>E-Shop</button>
+              <span>›</span>
+              <span>Search Results</span>
+            </>
+          ) : (
+            <span>Exclusive Devices</span>
+          )}
         </div>
 
         <div className="listing-columns">
@@ -302,17 +487,27 @@ function ProductListing() {
             <div className="filter-block">
               <h2>Brand</h2>
               <div className="filter-chips">
-                {brandOptions.map((brand) => (
-                  <button
-                    type="button"
-                    key={brand}
-                    className={selectedBrands.includes(brand) ? "filter-chip selected" : "filter-chip"}
-                    aria-pressed={selectedBrands.includes(brand)}
-                    onClick={() => toggleListParam("brand", brand)}
-                  >
-                    {brand}
-                  </button>
-                ))}
+                {brandOptionsLoading ? (
+                  <span className="brand-filter-state">Loading brands…</span>
+                ) : brandOptionsError ? (
+                  <span className="brand-filter-state" role="alert">
+                    Brands could not be loaded.
+                  </span>
+                ) : brandOptions.length > 0 ? (
+                  brandOptions.map((brand) => (
+                    <button
+                      type="button"
+                      key={brand}
+                      className={selectedBrands.includes(brand) ? "filter-chip selected" : "filter-chip"}
+                      aria-pressed={selectedBrands.includes(brand)}
+                      onClick={() => toggleListParam("brand", brand)}
+                    >
+                      {brand}
+                    </button>
+                  ))
+                ) : (
+                  <span className="brand-filter-state">No brands match these filters.</span>
+                )}
                 <button
                   type="button"
                   className={newArrivalsOnly ? "filter-chip selected" : "filter-chip"}
@@ -420,7 +615,11 @@ function ProductListing() {
           <section className="listing-results" aria-live="polite">
             <div className="listing-title-row">
               <div>
-                <h1>{query && selectedCategories.length === 0 ? "Search Results" : activeCategoryTitle}</h1>
+                <h1>
+                  {query.trim()
+                    ? `Results for "${query.trim()}"`
+                    : activeCategoryTitle}
+                </h1>
                 <p>{loading ? "Finding products..." : `${products.length} product${products.length === 1 ? "" : "s"} found`}</p>
               </div>
               <div className="compare-controls">
@@ -433,16 +632,6 @@ function ProductListing() {
                   />
                   <span className="toggle-track" />
                 </label>
-                {compareMode && (
-                  <button
-                    type="button"
-                    className="compare-action"
-                    disabled={compareIds.length !== 2}
-                    onClick={() => navigate("/compare")}
-                  >
-                    Compare ({compareIds.length})
-                  </button>
-                )}
               </div>
             </div>
 
@@ -485,19 +674,22 @@ function ProductListing() {
             ) : products.length === 0 ? (
               <div className="listing-empty">
                 <Search size={24} />
-                <strong>No products found</strong>
-                <p>Try a different search or reset your filters.</p>
+                <strong>No products available</strong>
+                <p>Search for different text or adjust your filters.</p>
                 <button type="button" onClick={resetFilters}>Clear filters</button>
               </div>
             ) : (
               <>
-                <div className="listing-product-grid">
+                <div className="listing-product-grid" ref={productGridRef}>
                   {visibleProducts.map((product) => {
                     const wished = wishlist.includes(product.id);
                     const compared = compareIds.includes(product.id);
 
                     return (
-                      <article className="listing-product-card" key={product.id}>
+                      <article
+                        className={`listing-product-card${compared && compareMode ? " comparison-selected" : ""}`}
+                        key={product.id}
+                      >
                         <div className="listing-product-image">
                           <img
                             src={product.image}
@@ -509,8 +701,9 @@ function ProductListing() {
                           />
                           <button
                             type="button"
-                            className={wished ? "listing-heart selected" : "listing-heart"}
+                            className={`listing-heart${wished ? " selected" : ""}${compareMode ? " compare-mode-heart" : ""}`}
                             aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
+                            disabled={Boolean(wishlistActionId)}
                             onClick={() => toggleWishlist(product)}
                           >
                             <Heart size={15} fill={wished ? "currentColor" : "none"} />
@@ -519,10 +712,11 @@ function ProductListing() {
                             <button
                               type="button"
                               className={compared ? "listing-compare selected" : "listing-compare"}
-                              aria-label={compared ? "Remove from comparison" : "Add to comparison"}
+                              aria-label={`${compared ? "Remove" : "Add"} ${product.title} ${compared ? "from" : "to"} comparison`}
+                              aria-pressed={compared}
                               onClick={() => toggleCompare(product)}
                             >
-                              {compared ? <Check size={14} /> : "Compare"}
+                              {compared ? <Check size={14} /> : null}
                             </button>
                           )}
                         </div>
@@ -559,13 +753,80 @@ function ProductListing() {
         <ShopInfoSections />
       </main>
 
+      {compareMode && compareIds.length > 0 && (
+        <section className="comparison-tray" aria-label="Selected products to compare">
+          <div className="comparison-tray-inner">
+            <div className="comparison-tray-slots">
+              {[0, 1].map((slotIndex) => {
+                const product = comparisonProducts[slotIndex];
+                const productId = compareIds[slotIndex];
+                return product ? (
+                  <article className="comparison-tray-product" key={product.id}>
+                    <img src={product.image} alt="" />
+                    <div className="comparison-tray-product-info">
+                      <span>{product.brand}</span>
+                      <strong>{product.title}</strong>
+                      <b>{Number(product.price).toLocaleString("en-US")} TND</b>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${product.title} from comparison`}
+                      onClick={() => removeCompareById(product.id)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </article>
+                ) : productId ? (
+                  <article className="comparison-tray-product comparison-tray-unavailable" key={productId}>
+                    <span>Unavailable product</span>
+                    <button
+                      type="button"
+                      aria-label="Remove unavailable product from comparison"
+                      onClick={() => removeCompareById(productId)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </article>
+                ) : (
+                  <button
+                    type="button"
+                    className="comparison-tray-empty"
+                    key={`comparison-slot-${slotIndex}`}
+                    onClick={focusProductGrid}
+                  >
+                    <ImageIcon size={19} />
+                    <span>Add another device</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="comparison-tray-actions">
+              <button
+                type="button"
+                className="comparison-tray-clear"
+                onClick={clearComparison}
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                className="comparison-tray-compare"
+                disabled={compareIds.length !== 2}
+                onClick={() => navigate("/compare")}
+              >
+                Compare
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {toast && (
-        <div className="listing-toast" role="status">
-          <span>{toast}</span>
-          <button type="button" aria-label="Dismiss notification" onClick={() => setToast("")}>
-            <X size={14} />
-          </button>
-        </div>
+        <NotificationToast
+          kind={toastKind}
+          message={toast}
+          onDismiss={() => setToast("")}
+        />
       )}
     </div>
   );

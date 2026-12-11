@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Image as ImageIcon, ShoppingCart, UserRound, X } from "lucide-react";
+import { Image as ImageIcon, ShoppingCart } from "lucide-react";
 
+import AccountMenu from "../components/AccountMenu";
 import ShopInfoSections from "../components/ShopInfoSections";
+import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
 import "./ComparisonPage.css";
 
@@ -95,7 +97,7 @@ function ComparisonPage() {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = window.setTimeout(() => setToast(""), 3000);
+    const timer = window.setTimeout(() => setToast(""), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -151,9 +153,7 @@ function ComparisonPage() {
             E-Shop
           </button>
           <div className="comparison-header-actions">
-            <button type="button" onClick={() => navigate("/dashboard")}>
-              <UserRound size={16} /> <span>My Account</span>
-            </button>
+            <AccountMenu />
             <button type="button" aria-label="My cart" onClick={() => navigate("/cart")}>
               <ShoppingCart size={18} />
             </button>
@@ -180,21 +180,32 @@ function ComparisonPage() {
           </div>
         ) : (
           comparedProducts.length === 0 ? (
-            <section className="comparison-empty-state">
-              <span className="comparison-empty-icon" aria-hidden="true">
-                <ImageIcon size={25} />
-              </span>
-              <h1>Your comparison list is empty</h1>
-              <p>Choose up to two products to see their features side by side.</p>
-              <button type="button" onClick={addProducts}>
-                Add products to compare
-              </button>
+            <section
+              className="comparison-table comparison-table-empty"
+              aria-label="Empty product comparison"
+            >
+              {[0, 1].map((slotIndex) => (
+                <article
+                  className="comparison-product-card comparison-product-empty"
+                  key={`empty-slot-${slotIndex}`}
+                >
+                  <div className="comparison-empty-slot">
+                    <ImageIcon size={16} />
+                    <span>Add a device to compare</span>
+                    <span className="comparison-empty-divider" aria-hidden="true" />
+                    <button
+                      type="button"
+                      className="comparison-empty-view-button"
+                      onClick={addProducts}
+                    >
+                      View product
+                    </button>
+                  </div>
+                </article>
+              ))}
             </section>
           ) : (
-            <section
-              className="comparison-table"
-              aria-label="Product comparison"
-            >
+            <section className="comparison-table" aria-label="Product comparison">
               <div className="comparison-spec-heading">Specification</div>
 
               {[0, 1].map((slotIndex) => {
@@ -216,6 +227,7 @@ function ComparisonPage() {
                             }}
                           />
                         </div>
+                        <span className="comparison-product-brand">{product.brand}</span>
                         <h2>{product.title}</h2>
                         <strong className="comparison-price">
                           {Number(product.price).toLocaleString("en-US")} TND
@@ -223,7 +235,6 @@ function ComparisonPage() {
                         {product.originalPrice > product.price && (
                           <del>{Number(product.originalPrice).toLocaleString("en-US")} TND</del>
                         )}
-                        {product.color && <p className="comparison-color">Color: {product.color}</p>}
                         <button
                           type="button"
                           className="comparison-view-button"
@@ -241,9 +252,16 @@ function ComparisonPage() {
                       </>
                     ) : (
                       <div className="comparison-empty-slot">
-                        <ImageIcon size={22} />
-                        <span>Add another product to compare</span>
-                        <button type="button" onClick={addProducts}>Add another product</button>
+                        <ImageIcon size={16} />
+                        <span>Add a device to compare</span>
+                        <span className="comparison-empty-divider" aria-hidden="true" />
+                        <button
+                          type="button"
+                          className="comparison-empty-view-button"
+                          onClick={addProducts}
+                        >
+                          View product
+                        </button>
                       </div>
                     )}
                   </article>
@@ -276,12 +294,7 @@ function ComparisonPage() {
       </footer>
 
       {toast && (
-        <div className="comparison-toast" role="status">
-          <span>{toast}</span>
-          <button type="button" aria-label="Dismiss notification" onClick={() => setToast("")}>
-            <X size={14} />
-          </button>
-        </div>
+        <NotificationToast message={toast} onDismiss={() => setToast("")} />
       )}
     </div>
   );

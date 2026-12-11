@@ -2,18 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
   AlertCircle,
-  Check,
   ChevronRight,
   Minus,
   PackageOpen,
   Plus,
   ShoppingCart,
-  UserRound,
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+import AccountMenu from "../components/AccountMenu";
 import ShopInfoSections from "../components/ShopInfoSections";
+import NotificationToast from "../components/NotificationToast";
 import "./CartPage.css";
 
 const CUSTOMER_API = "http://localhost:5000/api";
@@ -192,10 +192,7 @@ export default function CartPage() {
   }
 
   function handleCheckout() {
-    setToast({
-      kind: "error",
-      message: "Checkout is not available yet. Your cart is saved.",
-    });
+    navigate("/checkout");
   }
 
   return (
@@ -215,10 +212,8 @@ export default function CartPage() {
             E-Shop
           </button>
           <div className="cart-header-actions">
-            <button type="button" onClick={() => navigate("/dashboard")}>
-              <UserRound size={16} />
-              <span>My Account</span>
-            </button>
+            <AccountMenu
+            />
             <button
               type="button"
               className="cart-header-cart"
@@ -431,13 +426,11 @@ export default function CartPage() {
       </main>
 
       {toast && (
-        <div className={`cart-toast ${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"}>
-          {toast.kind === "error" ? <AlertCircle size={17} /> : <Check size={17} />}
-          <span>{toast.message}</span>
-          <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
-            <X size={15} />
-          </button>
-        </div>
+        <NotificationToast
+          kind={toast.kind}
+          message={toast.message}
+          onDismiss={() => setToast(null)}
+        />
       )}
     </div>
   );

@@ -9,12 +9,12 @@ import {
   Heart,
   Share2,
   ShoppingCart,
-  UserRound,
-  X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+import AccountMenu from "../components/AccountMenu";
 import ShopInfoSections from "../components/ShopInfoSections";
+import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
 import "./ProductDetail.css";
 
@@ -319,9 +319,8 @@ function ProductDetail({ productId }) {
             E-Shop
           </button>
           <div className="detail-header-actions">
-            <button type="button" onClick={() => navigate("/dashboard")}>
-              <UserRound size={16} /> <span>My Account</span>
-            </button>
+            <AccountMenu
+            />
             <button
               type="button"
               aria-label="My cart"
@@ -571,32 +570,13 @@ function ProductDetail({ productId }) {
       </footer>
 
       {toast && (
-        <div
-          className={`detail-toast ${toast.kind === "error" ? "error" : "success"}`}
-          role={toast.kind === "error" ? "alert" : "status"}
-        >
-          <span className="detail-toast-mark">
-            {toast.kind === "error" ? <X size={14} /> : <Check size={14} />}
-          </span>
-          <span className="detail-toast-message">
-            {toast.message}
-            {toast.linkLabel && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  className="detail-toast-link"
-                  onClick={() => navigate("/compare")}
-                >
-                  {toast.linkLabel}
-                </button>
-              </>
-            )}
-          </span>
-          <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
-            <X size={14} />
-          </button>
-        </div>
+        <NotificationToast
+          kind={toast.kind}
+          message={toast.message}
+          linkLabel={toast.linkLabel}
+          onAction={() => navigate("/compare")}
+          onDismiss={() => setToast(null)}
+        />
       )}
     </div>
   );

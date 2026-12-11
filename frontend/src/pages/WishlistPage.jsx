@@ -1,0 +1,375 @@
+import { useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import {
+  AlertCircle,
+  ChevronRight,
+  Heart,
+  ShoppingCart,
+  X,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+
+import AccountMenu from "../components/AccountMenu";
+import NotificationToast from "../components/NotificationToast";
+import ShopInfoSections from "../components/ShopInfoSections";
+import "./WishlistPage.css";
+
+const API = "http://localhost:5000/api";
+const PRODUCTS_API = `${API}/products`;
+
+function authConfig(signal) {
+  return {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+    },
+    signal,
+  };
+}
+
+function formatCurrency(value) {
+  const amount = Number(value) || 0;
+  return `${amount.toLocaleString("en-US", {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })} TND`;
+}
+
+function getErrorMessage(error, fallback) {
+  return error.response?.data?.message || error.message || fallback;
+}
+
+export default function WishlistPage() {
+  const navigate = useNavigate();
+  const [wishlistItems, setWishlistItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [recommendations, setRecommendations] = useState([]);
+  const [recommendationsLoading, setRecommendationsLoading] = useState(true);
+  const [recommendationsError, setRecommendationsError] = useState("");
+  const [busyItemId, setBusyItemId] = useState("");
+  const [addedToCartIds, setAddedToCartIds] = useState([]);
+  const [toast, setToast] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    axios
+      .get(`${API}/wishlist`, authConfig(controller.signal))
+      .then(({ data }) => {
+        if (!Array.isArray(data.items)) {
+          throw new Error("The wishlist service returned an invalid response.");
+        }
+        setWishlistItems(data.items);
+        setError("");
+      })
+      .catch((requestError) => {
+        if (!axios.isCancel(requestError)) {
+          setWishlistItems([]);
+          setError(getErrorMessage(requestError, "Your wishlist could not be loaded."));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [retryCount]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    axios
+      .get(PRODUCTS_API, { signal: controller.signal })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) {
+          throw new Error("The product service returned an invalid response.");
+        }
+        setRecommendations(data);
+        setRecommendationsError("");
+      })
+      .catch((requestError) => {
+        if (!axios.isCancel(requestError)) {
+          setRecommendations([]);
+          setRecommendationsError(
+            getErrorMessage(requestError, "Recommendations could not be loaded.")
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setRecommendationsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const recommendedProducts = useMemo(() => {
+    const savedIds = new Set(wishlistItems.map((product) => product.id));
+    return recommendations.filter((product) => !savedIds.has(product.id)).slice(0, 6);
+  }, [recommendations, wishlistItems]);
+
+  function retryWishlist() {
+    setLoading(true);
+    setError("");
+    setRetryCount((count) => count + 1);
+  }
+
+  async function removeFromWishlist(product) {
+    if (busyItemId) return;
+    setBusyItemId(product.id);
+
+    try {
+      await axios.delete(
+        `${API}/wishlist/${encodeURIComponent(product.id)}`,
+        authConfig()
+      );
+      setWishlistItems((items) => items.filter((item) => item.id !== product.id));
+      setToast({
+        kind: "success",
+        message: `${product.title} was removed from your wishlist.`,
+      });
+    } catch (requestError) {
+      setToast({
+        kind: "error",
+        message: getErrorMessage(
+          requestError,
+          "The product could not be removed from your wishlist."
+        ),
+      });
+    } finally {
+      setBusyItemId("");
+    }
+  }
+
+  async function addToCart(product) {
+    if (busyItemId || addedToCartIds.includes(product.id)) return;
+    setBusyItemId(product.id);
+
+    try {
+      await axios.post(
+        `${API}/cart/${encodeURIComponent(product.id)}`,
+        {},
+        authConfig()
+      );
+      setAddedToCartIds((ids) => [...ids, product.id]);
+      setToast({
+        kind: "success",
+        message: `${product.title} added to cart.`,
+      });
+    } catch (requestError) {
+      setToast({
+        kind: "error",
+        message: getErrorMessage(requestError, "The product could not be added to your cart."),
+      });
+    } finally {
+      setBusyItemId("");
+    }
+  }
+
+  function goToProduct(product) {
+    navigate(`/products/${product.id}`);
+  }
+
+  function continueShopping() {
+    navigate("/products");
+  }
+
+  return (
+    <div className="wishlist-page">
+      <header className="wishlist-header">
+        <div className="wishlist-topline">
+          <div className="wishlist-header-inner">
+            <span>Personal</span>
+          </div>
+        </div>
+        <div className="wishlist-header-inner wishlist-mainline">
+          <button
+            type="button"
+            className="wishlist-logo"
+            onClick={() => navigate("/dashboard")}
+          >
+            E-Shop
+          </button>
+          <div className="wishlist-header-actions">
+            <AccountMenu
+            />
+            <button
+              type="button"
+              aria-label="My cart"
+              onClick={() => navigate("/cart")}
+            >
+              <ShoppingCart size={18} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="wishlist-layout">
+        <nav className="wishlist-breadcrumb" aria-label="Breadcrumb">
+          <button type="button" onClick={() => navigate("/dashboard")}>Homepage</button>
+          <ChevronRight size={13} aria-hidden="true" />
+          <span>My Wishlist</span>
+        </nav>
+
+        {loading ? (
+          <div className="wishlist-state" role="status">Loading your wishlist…</div>
+        ) : error ? (
+          <section className="wishlist-load-error" role="alert">
+            <AlertCircle size={22} />
+            <strong>We couldn’t load your wishlist</strong>
+            <p>{error}</p>
+            <button type="button" onClick={retryWishlist}>Try again</button>
+          </section>
+        ) : (
+          <section className={`wishlist-panel${wishlistItems.length ? " has-items" : ""}`}>
+            <h1>Total items in my wishlist ({wishlistItems.length})</h1>
+            {wishlistItems.length === 0 ? (
+              <div className="wishlist-empty">
+                <span className="wishlist-empty-icon"><Heart size={18} /></span>
+                <p>There are no items in your wishlist</p>
+                <button
+                  type="button"
+                  className="wishlist-primary-button"
+                  onClick={continueShopping}
+                >
+                  Continue shopping
+                </button>
+              </div>
+            ) : (
+              <div className="wishlist-item-grid">
+                {wishlistItems.map((product) => {
+                  const specifications = product.specifications || {};
+                  const capacity =
+                    specifications.Memory ||
+                    specifications.Storage ||
+                    specifications.Capacity;
+                  const color = specifications.Color || specifications.Colour;
+                  const busy = busyItemId === product.id;
+                  const addedToCart = addedToCartIds.includes(product.id);
+
+                  return (
+                    <article className="wishlist-item" key={product.id}>
+                      <button
+                        type="button"
+                        className="wishlist-remove-button"
+                        aria-label={`Remove ${product.title} from wishlist`}
+                        disabled={Boolean(busyItemId)}
+                        onClick={() => removeFromWishlist(product)}
+                      >
+                        <X size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="wishlist-item-image"
+                        aria-label={`View ${product.title}`}
+                        onClick={() => goToProduct(product)}
+                      >
+                        <img
+                          src={product.image}
+                          alt={product.title}
+                          onError={(event) => {
+                            event.currentTarget.style.visibility = "hidden";
+                          }}
+                        />
+                      </button>
+                      <div className="wishlist-item-details">
+                        <span className="wishlist-item-brand">{product.brand}</span>
+                        <button
+                          type="button"
+                          className="wishlist-item-title"
+                          onClick={() => goToProduct(product)}
+                        >
+                          {product.title}
+                        </button>
+                        <strong>{formatCurrency(product.price)}</strong>
+                        {(color || capacity) && (
+                          <div className="wishlist-item-specs">
+                            {color && <span>Color: {color}</span>}
+                            {capacity && <span>Capacity: {capacity}</span>}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className={`wishlist-add-cart${addedToCart ? " added" : ""}`}
+                        disabled={Boolean(busyItemId) || addedToCart}
+                        onClick={() => addToCart(product)}
+                      >
+                        {addedToCart ? "Added to cart" : busy ? "Adding…" : "Add to cart"}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className="wishlist-recommendations">
+          <div className="wishlist-section-heading">
+            <h2>You might also like <span aria-hidden="true">🔥</span></h2>
+            <button type="button" onClick={() => navigate("/products")}>View all</button>
+          </div>
+          {recommendationsLoading ? (
+            <p className="wishlist-recommendations-message" role="status">Loading recommendations…</p>
+          ) : recommendationsError ? (
+            <p className="wishlist-recommendations-message" role="alert">
+              {recommendationsError}
+            </p>
+          ) : recommendedProducts.length === 0 ? (
+            <p className="wishlist-recommendations-message">
+              No recommendations are available right now.
+            </p>
+          ) : (
+            <div className="wishlist-recommendations-row">
+              {recommendedProducts.map((product) => (
+                <article className="wishlist-recommendation-card" key={product.id}>
+                  <button
+                    type="button"
+                    className="wishlist-recommendation-image"
+                    aria-label={`View ${product.title}`}
+                    onClick={() => goToProduct(product)}
+                  >
+                    <img
+                      src={product.image}
+                      alt={product.title}
+                      loading="lazy"
+                      onError={(event) => {
+                        event.currentTarget.style.visibility = "hidden";
+                      }}
+                    />
+                  </button>
+                  <span>{product.brand}</span>
+                  <button
+                    type="button"
+                    className="wishlist-recommendation-title"
+                    onClick={() => goToProduct(product)}
+                  >
+                    {product.title}
+                  </button>
+                  <strong>{formatCurrency(product.price)}</strong>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <ShopInfoSections />
+      </main>
+
+      {toast && (
+        <NotificationToast
+          kind={toast.kind}
+          message={toast.message}
+          onDismiss={() => setToast(null)}
+        />
+      )}
+    </div>
+  );
+}

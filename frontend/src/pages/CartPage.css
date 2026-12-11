@@ -605,43 +605,6 @@
   font-size: 11px;
 }
 
-.cart-toast {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 20;
-  display: flex;
-  max-width: min(420px, calc(100vw - 32px));
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid #cfe9dd;
-  border-radius: 9px;
-  background: #fff;
-  box-shadow: 0 8px 26px rgba(25, 38, 51, 0.16);
-  color: #18794e;
-  font-size: 12px;
-}
-
-.cart-toast.error {
-  border-color: #f0c4c8;
-  color: #b4232d;
-}
-
-.cart-toast > span {
-  flex: 1;
-}
-
-.cart-toast > button {
-  display: grid;
-  padding: 2px;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
 .cart-page button:focus-visible {
   outline: 2px solid #152431;
   outline-offset: 3px;

@@ -6,6 +6,9 @@ import ProductListing from "./pages/ProductListing";
 import ComparisonPage from "./pages/ComparisonPage";
 import ProductDetail from "./pages/ProductDetail";
 import CartPage from "./pages/CartPage";
+import WishlistPage from "./pages/WishlistPage";
+import CheckoutPage from "./pages/CheckoutPage";
+import OrdersPage from "./pages/OrdersPage";
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem("token");
@@ -61,9 +64,43 @@ export default function App() {
         }
       />
 
+      <Route
+        path="/checkout"
+        element={
+          <ProtectedRoute>
+            <CheckoutPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/orders"
+        element={
+          <ProtectedRoute>
+            <OrdersPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/wishlist"
+        element={
+          <ProtectedRoute>
+            <WishlistPage />
+          </ProtectedRoute>
+        }
+      />
+
       <Route path="/products/:productId" element={<ProtectedProductDetail />} />
 
-      <Route path="/compare" element={<ComparisonPage />} />
+      <Route
+        path="/compare"
+        element={
+          <ProtectedRoute>
+            <ComparisonPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

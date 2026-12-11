@@ -58,13 +58,13 @@ router.get("/", async (req, res) => {
 
   const filter = {};
 
-  if (brands.length > 0) {
+  if (!query && brands.length > 0) {
     filter.brand = {
       $in: brands.map((value) => new RegExp(`^${escapeRegex(value)}$`, "i")),
     };
   }
 
-  if (requestedCategories.length > 0) {
+  if (!query && requestedCategories.length > 0) {
     const expandedCategories = [
       ...new Set(
         requestedCategories.flatMap(
@@ -94,7 +94,7 @@ router.get("/", async (req, res) => {
     if (maximum !== null) filter.price.$lte = maximum;
   }
 
-  if (["true", "1"].includes(newArrivals)) {
+  if (!query && ["true", "1"].includes(newArrivals)) {
     filter.badge = /^new$/i;
   }
 

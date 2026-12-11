@@ -4,12 +4,10 @@ import axios from "axios";
 import {
   ArrowRight,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   History as HistoryIcon,
   Heart,
-  LogOut,
   Pause,
   Play,
   Search,
@@ -23,14 +21,16 @@ import {
   Tv,
   Cable,
   X,
-  UserRound,
 } from "lucide-react";
 
+import AccountMenu from "../components/AccountMenu";
 import ShopInfoSections from "../components/ShopInfoSections";
+import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
 import "./Dashboard.css";
 
 const API = "http://localhost:5000/api/products";
+const CUSTOMER_API = "http://localhost:5000/api";
 
 const categories = [
   { label: "Smartphones", icon: Smartphone, image: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?auto=format&fit=crop&w=240&q=80" },
@@ -43,6 +43,19 @@ const categories = [
   { label: "Chargers", icon: Cable, image: "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=240&q=80" },
   { label: "Smart Home", icon: Wifi, image: "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=240&q=80" },
   { label: "Power banks", icon: Cable, image: "https://images.unsplash.com/photo-1609592806596-b43bada9f2f2?auto=format&fit=crop&w=240&q=80" },
+];
+
+const searchCategories = [
+  { label: "Smartphones", filterValue: "Telephones", terms: ["smartphones", "smartphone", "telephones", "telephone"] },
+  { label: "Tablets", filterValue: "Tablets", terms: ["tablets", "tablet"] },
+  { label: "Accessories", filterValue: "Accessories", terms: ["accessories", "accessory"] },
+  { label: "Wireless devices", filterValue: "Connected Objects", terms: ["wireless devices", "wireless", "connected objects"] },
+  { label: "Internet", filterValue: "Connectivity", terms: ["internet", "connectivity"] },
+  { label: "Gaming", filterValue: "Accessories", terms: ["gaming"] },
+  { label: "TV & Audio", filterValue: "Accessories", terms: ["tv & audio", "tv", "audio"] },
+  { label: "Chargers", filterValue: "Accessories", terms: ["chargers", "charger"] },
+  { label: "Smart Home", filterValue: "Connected Objects", terms: ["smart home"] },
+  { label: "Power banks", filterValue: "Connected Objects", terms: ["power banks", "power bank"] },
 ];
 
 const heroSlides = [
@@ -89,6 +102,7 @@ function getRecentSearches() {
 function ProductCard({
   product,
   wished,
+  wishlistBusy,
   compared,
   onWishlist,
   onCompare,
@@ -111,6 +125,7 @@ function ProductCard({
             type="button"
             className={wished ? "icon-button selected" : "icon-button"}
             aria-label={wished ? "Remove from wishlist" : "Add to wishlist"}
+            disabled={wishlistBusy}
             onClick={() => onWishlist(product)}
           >
             <Heart size={16} fill={wished ? "currentColor" : "none"} />
@@ -168,10 +183,16 @@ function Dashboard() {
   const [searchText, setSearchText] = useState("");
   const [recentSearches, setRecentSearches] = useState(getRecentSearches);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   const [wishlist, setWishlist] = useState([]);
+  const [wishlistActionId, setWishlistActionId] = useState("");
   const [comparison, setComparison] = useState(getComparisonIds);
   const [toast, setToast] = useState("");
+  const [toastKind, setToastKind] = useState("success");
+
+  const showToast = useCallback((message, kind = "success") => {
+    setToast(message);
+    setToastKind(kind);
+  }, []);
 
   const changeSlide = useCallback((nextSlide) => {
     if (nextSlide === activeSlide) return;
@@ -244,8 +265,35 @@ function Dashboard() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    axios
+      .get(`${CUSTOMER_API}/wishlist`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        },
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!Array.isArray(data.items)) {
+          throw new Error("The wishlist service returned an invalid response.");
+        }
+        setWishlist(data.items.map((item) => item.id));
+      })
+      .catch((error) => {
+        if (!axios.isCancel(error)) {
+          showToast(
+            error.response?.data?.message || "Your wishlist could not be loaded.",
+            "error"
+          );
+        }
+      });
+
+    return () => controller.abort();
+  }, [showToast]);
+
+  useEffect(() => {
     if (!toast) return undefined;
-    const timer = window.setTimeout(() => setToast(""), 3000);
+    const timer = window.setTimeout(() => setToast(""), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -262,27 +310,38 @@ function Dashboard() {
   const bestProducts = products
     .filter((product) => bestBrandFilter === "All" || product.brand === bestBrandFilter)
     .slice(0, 8);
+  const availableBrands = useMemo(
+    () => [...new Set(products.map((product) => product.brand).filter(Boolean))],
+    [products]
+  );
   const suggestions = useMemo(() => {
     const search = searchText.trim().toLowerCase();
     if (!search) return [];
 
-    return products
-      .filter((product) =>
-        `${product.title} ${product.brand} ${product.category}`
-          .toLowerCase()
-          .includes(search)
+    const matchingBrands = availableBrands
+      .filter((brand) => brand.toLowerCase().includes(search))
+      .map((label) => ({ type: "brand", label }));
+    const matchingCategories = searchCategories
+      .filter((category) =>
+        [category.label, ...category.terms].some((term) =>
+          term.toLowerCase().includes(search)
+        )
       )
-      .slice(0, 6);
-  }, [products, searchText]);
+      .map((category) => ({
+        type: "category",
+        label: category.label,
+        filterValue: category.filterValue,
+      }));
+    const matchingProducts = products
+      .filter((product) => product.title.toLowerCase().includes(search))
+      .map((product) => ({
+        type: "product",
+        label: product.title,
+        product,
+      }));
 
-  function showToast(message) {
-    setToast(message);
-  }
-
-  function logout() {
-    localStorage.removeItem("token");
-    navigate("/login", { replace: true });
-  }
+    return [...matchingBrands, ...matchingCategories, ...matchingProducts].slice(0, 8);
+  }, [availableBrands, products, searchText]);
 
   function scrollToSection(id) {
     document.getElementById(id)?.scrollIntoView({
@@ -298,18 +357,44 @@ function Dashboard() {
     });
   }
 
-  function toggleWishlist(product) {
+  async function toggleWishlist(product) {
+    if (wishlistActionId) return;
     const alreadyWished = wishlist.includes(product.id);
-    setWishlist((current) =>
-      alreadyWished
-        ? current.filter((id) => id !== product.id)
-        : [...current, product.id]
-    );
-    showToast(
-      alreadyWished
-        ? `${product.title} removed from your wishlist`
-        : `${product.title} added to your wishlist`
-    );
+    setWishlistActionId(product.id);
+
+    try {
+      if (alreadyWished) {
+        await axios.delete(
+          `${CUSTOMER_API}/wishlist/${encodeURIComponent(product.id)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+            },
+          }
+        );
+        setWishlist((current) => current.filter((id) => id !== product.id));
+        showToast(`${product.title} removed from your wishlist`);
+      } else {
+        await axios.post(
+          `${CUSTOMER_API}/wishlist/${encodeURIComponent(product.id)}`,
+          {},
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+            },
+          }
+        );
+        setWishlist((current) => [...new Set([...current, product.id])]);
+        showToast(`${product.title} added to your wishlist`);
+      }
+    } catch (error) {
+      showToast(
+        error.response?.data?.message || "Your wishlist could not be updated.",
+        "error"
+      );
+    } finally {
+      setWishlistActionId("");
+    }
   }
 
   function toggleComparison(product) {
@@ -339,10 +424,7 @@ function Dashboard() {
     }
   }
 
-  function submitSearch(value = searchText) {
-    const term = value.trim();
-    if (!term) return;
-
+  function rememberSearch(term) {
     const nextSearches = [
       term,
       ...recentSearches.filter(
@@ -358,14 +440,76 @@ function Dashboard() {
     } catch (error) {
       console.warn("Unable to save recent searches", error);
     }
+  }
+
+  function submitSearch(value = searchText, suggestion) {
+    const term = value.trim();
+    if (!term) return;
+
+    rememberSearch(term);
     setSearchOpen(false);
-    const matchingProduct = products.find(
-      (product) => product.title.toLowerCase() === term.toLowerCase()
-    );
-    if (matchingProduct) {
-      navigate(`/products/${matchingProduct.id}`);
+
+    if (suggestion?.type === "product") {
+      navigate(`/products/${suggestion.product.id}`);
       return;
     }
+
+    if (suggestion?.type === "brand") {
+      navigate(`/products?brand=${encodeURIComponent(suggestion.label)}`);
+      return;
+    }
+
+    if (suggestion?.type === "category") {
+      navigate(`/products?category=${encodeURIComponent(suggestion.filterValue)}`);
+      return;
+    }
+
+    const normalizedTerm = term.toLowerCase();
+    const productMatch = products.find(
+      (product) => product.title.toLowerCase() === normalizedTerm
+    );
+    const brandMatch = availableBrands.find(
+      (brand) => brand.toLowerCase() === normalizedTerm
+    );
+    const partialBrandMatches = normalizedTerm.length >= 3
+      ? availableBrands.filter((brand) => brand.toLowerCase().startsWith(normalizedTerm))
+      : [];
+    const categoryMatch = searchCategories.find((category) =>
+      [category.label, ...category.terms].some(
+        (categoryTerm) => categoryTerm.toLowerCase() === normalizedTerm
+      )
+    );
+    const partialCategoryMatches = normalizedTerm.length >= 3
+      ? searchCategories.filter((category) =>
+        [category.label, ...category.terms].some(
+          (categoryTerm) => categoryTerm.toLowerCase().startsWith(normalizedTerm)
+        )
+      )
+      : [];
+    const uniquePartialCategoryFilters = [
+      ...new Set(partialCategoryMatches.map((category) => category.filterValue)),
+    ];
+
+    if (brandMatch || partialBrandMatches.length === 1) {
+      const brand = brandMatch || partialBrandMatches[0];
+      navigate(`/products?brand=${encodeURIComponent(brand)}`);
+      return;
+    }
+
+    if (categoryMatch || uniquePartialCategoryFilters.length === 1) {
+      const category = categoryMatch?.filterValue || uniquePartialCategoryFilters[0];
+      navigate(`/products?category=${encodeURIComponent(category)}`);
+      return;
+    }
+
+    const matchingProducts = normalizedTerm.length >= 3
+      ? products.filter((product) => product.title.toLowerCase().includes(normalizedTerm))
+      : [];
+    if (productMatch || matchingProducts.length === 1) {
+      navigate(`/products/${(productMatch || matchingProducts[0]).id}`);
+      return;
+    }
+
     navigate(`/products?q=${encodeURIComponent(term)}`);
   }
 
@@ -388,7 +532,7 @@ function Dashboard() {
       "Wireless devices": "Connected Objects",
       Internet: "Connectivity",
       "Smart Home": "Connected Objects",
-      "Power banks": "Accessories",
+      "Power banks": "Connected Objects",
       Gaming: "Accessories",
       "TV & Audio": "Accessories",
       Chargers: "Accessories",
@@ -429,55 +573,10 @@ function Dashboard() {
           </button>
 
           <div className="header-actions">
-            <div
-              className="account-menu-wrap"
-              onMouseEnter={() => setAccountOpen(true)}
-              onMouseLeave={() => setAccountOpen(false)}
-            >
-              <button
-                type="button"
-                className="account-trigger"
-                aria-expanded={accountOpen}
-                onClick={() => setAccountOpen((open) => !open)}
-              >
-                <UserRound size={17} />
-                <span>My Account</span>
-                <ChevronDown size={12} />
-              </button>
-              {accountOpen && (
-                <div className="account-dropdown">
-                  {["My Cart", "My Wishlist", "Comparison List", "Order History"].map((item) => (
-                    <button
-                      type="button"
-                      key={item}
-                      onClick={() => {
-                        setAccountOpen(false);
-                        if (item === "Comparison List") {
-                          navigate("/compare");
-                          return;
-                        }
-                        if (item === "My Cart") {
-                          navigate("/cart");
-                          return;
-                        }
-                        showToast(`${item} will be available in the next step`);
-                      }}
-                    >
-                      {item}
-                      {item === "My Wishlist" && wishlist.length > 0 && (
-                        <span className="menu-count">{wishlist.length}</span>
-                      )}
-                      {item === "Comparison List" && comparison.length > 0 && (
-                        <span className="menu-count">{comparison.length}</span>
-                      )}
-                    </button>
-                  ))}
-                  <button type="button" className="logout-item" onClick={logout}>
-                    <LogOut size={14} /> Logout
-                  </button>
-                </div>
-              )}
-            </div>
+            <AccountMenu
+              wishlistCount={wishlist.length}
+              comparisonCount={comparison.length}
+            />
             <button
               type="button"
               className="header-cart"
@@ -654,17 +753,30 @@ function Dashboard() {
                         <>
                           <h3>Suggestions</h3>
                           <div className="suggestion-list">
-                            {suggestions.map((product) => (
+                            {suggestions.map((suggestion) => (
                               <button
                                 type="button"
                                 className="suggestion-item"
-                                key={product.id}
-                                onClick={() => submitSearch(product.title)}
+                                key={`${suggestion.type}-${suggestion.label}-${suggestion.product?.id || suggestion.filterValue || ""}`}
+                                onClick={() => submitSearch(suggestion.label, suggestion)}
                               >
-                                <img src={product.image} alt="" />
+                                {suggestion.type === "product" ? (
+                                  <img src={suggestion.product.image} alt="" />
+                                ) : (
+                                  <span
+                                    className={`suggestion-type-icon suggestion-type-${suggestion.type}`}
+                                    aria-hidden="true"
+                                  >
+                                    {suggestion.type === "brand" ? "BR" : "CAT"}
+                                  </span>
+                                )}
                                 <span>
-                                  <strong>{product.title}</strong>
-                                  <small>{product.brand} · {product.category}</small>
+                                  <strong>{suggestion.label}</strong>
+                                  <small>
+                                    {suggestion.type === "product"
+                                      ? `${suggestion.product.brand} · ${suggestion.product.category}`
+                                      : suggestion.type === "brand" ? "Brand" : "Category"}
+                                  </small>
                                 </span>
                                 <ArrowRight size={15} />
                               </button>
@@ -674,7 +786,8 @@ function Dashboard() {
                       ) : (
                         <div className="search-empty">
                           <span className="search-empty-icon"><Search size={17} /></span>
-                          <strong>You have entered a wrong search</strong>
+                          <strong>No matching suggestions found</strong>
+                          <small>Try another product, brand, or category.</small>
                           <button
                             type="button"
                             onClick={() => {
@@ -769,6 +882,7 @@ function Dashboard() {
                         key={product.id}
                         product={product}
                         wished={wishlist.includes(product.id)}
+                        wishlistBusy={Boolean(wishlistActionId)}
                         compared={comparison.includes(product.id)}
                         onWishlist={toggleWishlist}
                         onCompare={toggleComparison}
@@ -851,6 +965,7 @@ function Dashboard() {
                       key={product.id}
                       product={product}
                       wished={wishlist.includes(product.id)}
+                      wishlistBusy={Boolean(wishlistActionId)}
                       compared={comparison.includes(product.id)}
                       onWishlist={toggleWishlist}
                       onCompare={toggleComparison}
@@ -878,13 +993,11 @@ function Dashboard() {
       </footer>
 
       {toast && (
-        <div className="shop-toast" role="status">
-          <Check size={16} />
-          <span>{toast}</span>
-          <button type="button" aria-label="Dismiss notification" onClick={() => setToast("")}>
-            <X size={15} />
-          </button>
-        </div>
+        <NotificationToast
+          kind={toastKind}
+          message={toast}
+          onDismiss={() => setToast("")}
+        />
       )}
     </div>
   );

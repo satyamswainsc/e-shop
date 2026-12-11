@@ -1,0 +1,92 @@
+.account-menu-wrap {
+  position: relative;
+  z-index: 20;
+}
+
+.account-menu-wrap::after {
+  position: absolute;
+  top: 100%;
+  right: -8px;
+  left: -8px;
+  height: 10px;
+  content: "";
+}
+
+.account-menu-open {
+  z-index: 50;
+}
+
+.account-menu-wrap .account-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: #ed0017;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.account-menu-wrap .account-trigger:hover,
+.account-menu-wrap .account-trigger[aria-expanded="true"] {
+  color: #c90014;
+}
+
+.account-menu-wrap .account-trigger:focus-visible,
+.account-menu-wrap .account-dropdown button:focus-visible {
+  outline: 2px solid #ed0017;
+  outline-offset: 2px;
+}
+
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 52;
+  width: 184px;
+  padding: 6px 0;
+  border: 1px solid #e6e9ed;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(20, 33, 48, 0.15);
+}
+
+.account-menu-wrap .account-dropdown button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 13px;
+  border: 0;
+  background: #fff;
+  color: #303947;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu-wrap .account-dropdown button:hover {
+  background: #fff5f6;
+  color: #ed0017;
+}
+
+.account-menu-wrap .account-dropdown .logout-item {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  border-top: 1px solid #edf0f3;
+  color: #303947;
+}
+
+.menu-count {
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 10px;
+  background: #fff0f2;
+  color: #ed0017;
+  text-align: center;
+}

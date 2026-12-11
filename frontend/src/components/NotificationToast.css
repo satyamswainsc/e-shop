@@ -1,0 +1,101 @@
+.app-toast {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 100;
+  display: flex;
+  width: fit-content;
+  max-width: min(420px, calc(100vw - 36px));
+  align-items: center;
+  gap: 9px;
+  padding: 12px 13px;
+  border: 1px solid #bdece1;
+  border-radius: 8px;
+  background: #e9faf6;
+  color: #30434a;
+  box-shadow: 0 5px 18px rgba(19, 47, 54, 0.12);
+  font-size: 11px;
+  animation: app-toast-enter 180ms ease-out both;
+}
+
+.app-toast-error {
+  border-color: #f0c4c4;
+  background: #fff1f1;
+  color: #8e2d2d;
+}
+
+.app-toast-mark {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: #27b99a;
+  color: #fff;
+}
+
+.app-toast-error .app-toast-mark {
+  background: #df4850;
+}
+
+.app-toast-message {
+  flex: 1;
+}
+
+.app-toast-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.app-toast-link:hover {
+  color: #17202d;
+}
+
+.app-toast-dismiss {
+  display: grid;
+  flex: 0 0 auto;
+  padding: 2px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.app-toast button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@keyframes app-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .app-toast {
+    top: 12px;
+    right: 12px;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-toast {
+    animation: none;
+  }
+}

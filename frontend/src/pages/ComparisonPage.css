@@ -175,6 +175,14 @@
   font-weight: 750;
 }
 
+.comparison-product-brand {
+  margin: 0 0 3px;
+  color: #7c8692;
+  font-size: 8px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
 .comparison-price {
   color: #ed0017;
   font-size: 12px;
@@ -201,12 +209,7 @@
   color: #fff;
   font-size: 10px;
   font-weight: 700;
-}
-
-.comparison-view-button:hover,
-.comparison-empty-state button:hover,
-.comparison-empty-slot button:hover {
-  background: #c90014;
+  cursor: pointer;
 }
 
 .comparison-remove-button {
@@ -216,6 +219,7 @@
   background: transparent;
   color: #27313e;
   font-size: 10px;
+  cursor: pointer;
 }
 
 .comparison-remove-button:hover {
@@ -224,7 +228,8 @@
 }
 
 .comparison-product-empty {
-  justify-content: center;
+  min-height: 255px;
+  padding: 0;
 }
 
 .comparison-empty-slot {
@@ -233,28 +238,45 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 11px;
+  padding: 76px 36px 32px;
   color: #798391;
   font-size: 10px;
 }
 
 .comparison-empty-slot svg {
   box-sizing: content-box;
+  flex: 0 0 auto;
   padding: 7px;
   border-radius: 50%;
   background: #f1f3f6;
 }
 
-.comparison-empty-slot button {
+.comparison-empty-slot > span:not(.comparison-empty-divider) {
+  margin-top: 10px;
+}
+
+.comparison-empty-divider {
+  width: 44px;
+  height: 1px;
+  flex: 0 0 auto;
+  margin: auto 0 22px;
+  background: #e1e4e9;
+}
+
+.comparison-empty-view-button {
+  width: 100%;
   min-height: 32px;
-  padding: 0 16px;
-  border: 1px solid #ed0017;
+  border: 1px solid #9aa2ac;
   border-radius: 18px;
-  background: #ed0017;
-  color: #fff;
+  background: #fff;
+  color: #17202d;
   font-size: 10px;
   font-weight: 700;
+  cursor: pointer;
+}
+
+.comparison-empty-view-button:hover {
+  background: #f5f6f8;
 }
 
 .comparison-spec-label,
@@ -278,44 +300,6 @@
   overflow-wrap: anywhere;
 }
 
-.comparison-empty-state {
-  display: flex;
-  min-height: 270px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  margin-bottom: 30px;
-  padding: 28px 20px;
-  border: 1px dashed #d7dce2;
-  border-radius: 10px;
-  background: #fff;
-  text-align: center;
-}
-
-.comparison-empty-icon {
-  display: grid;
-  width: 52px;
-  height: 52px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f0f2f5;
-  color: #788391;
-}
-
-.comparison-empty-state h1 {
-  margin: 0;
-  font-size: 17px;
-}
-
-.comparison-empty-state p {
-  max-width: 360px;
-  margin: 0 0 3px;
-  color: #6f7a88;
-  font-size: 11px;
-}
-
-.comparison-empty-state button,
 .comparison-status button {
   min-height: 34px;
   padding: 0 18px;
@@ -327,9 +311,14 @@
   font-weight: 700;
 }
 
-.comparison-empty-state button:hover,
 .comparison-status button:hover {
   background: #c90014;
+}
+
+.comparison-table-empty {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 30px;
 }
 
 .comparison-status {
@@ -373,32 +362,6 @@
   font-size: 20px;
 }
 
-.comparison-toast {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 13px;
-  border: 1px solid #dceee9;
-  border-radius: 7px;
-  background: #effbf7;
-  color: #243a36;
-  box-shadow: 0 8px 22px rgba(20, 40, 45, 0.15);
-  font-size: 11px;
-}
-
-.comparison-toast button {
-  display: grid;
-  padding: 2px;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  color: inherit;
-}
-
 @media (max-width: 700px) {
   .comparison-layout {
     width: min(100% - 28px, 1360px);
@@ -409,6 +372,11 @@
     grid-template-columns: minmax(90px, 0.55fr) repeat(2, minmax(145px, 1fr));
     overflow-x: auto;
     padding-bottom: 4px;
+  }
+
+  .comparison-table-empty {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
   }
 
   .comparison-spec-heading,
@@ -427,6 +395,15 @@
   .comparison-product-card {
     min-height: 230px;
     padding: 12px 10px;
+  }
+
+  .comparison-product-empty {
+    min-height: 230px;
+    padding: 0;
+  }
+
+  .comparison-empty-slot {
+    padding: 56px 12px 24px;
   }
 
   .comparison-product-image {
