@@ -45,7 +45,9 @@ function isCartSummary(data) {
   return (
     data &&
     Array.isArray(data.items) &&
-    ["subtotal", "tax", "total"].every((key) => Number.isFinite(Number(data[key])))
+    ["subtotal", "shipping", "tax", "taxStamp", "total"].every((key) =>
+      Number.isFinite(Number(data[key]))
+    )
   );
 }
 
@@ -353,12 +355,16 @@ export default function CartPage() {
                     <dt>Tax</dt>
                     <dd>{formatCurrency(cart.tax)}</dd>
                   </div>
+                  <div>
+                    <dt>Tax stamp</dt>
+                    <dd>{formatCurrency(cart.taxStamp)}</dd>
+                  </div>
                 </dl>
                 <div className="cart-summary-total">
                   <span>Total</span>
                   <strong>{formatCurrency(cart.total)}</strong>
                 </div>
-                <p className="cart-tax-note">Including taxes</p>
+                <p className="cart-tax-note">Including tax and tax stamp</p>
                 <button
                   type="button"
                   className="cart-primary-button cart-checkout-button"

@@ -24,6 +24,12 @@
   color: #8e2d2d;
 }
 
+.app-toast-info {
+  border-color: #c9d9ed;
+  background: #eef5ff;
+  color: #344c68;
+}
+
 .app-toast-mark {
   display: grid;
   width: 18px;
@@ -37,6 +43,31 @@
 
 .app-toast-error .app-toast-mark {
   background: #df4850;
+}
+
+.app-toast-info .app-toast-mark {
+  background: #4a78ad;
+}
+
+.login-toast {
+  top: auto;
+  right: auto;
+  bottom: 18px;
+  left: 18px;
+}
+
+.login-toast.app-toast-info {
+  width: min(460px, calc(100vw - 36px));
+  max-width: min(460px, calc(100vw - 36px));
+  padding: 14px 16px;
+  border-color: #bdece1;
+  background: #e9faf6;
+  color: #30434a;
+  font-size: 12px;
+}
+
+.login-toast.app-toast-info .app-toast-mark {
+  background: #27b99a;
 }
 
 .app-toast-message {
@@ -90,6 +121,18 @@
   .app-toast {
     top: 12px;
     right: 12px;
+    max-width: calc(100vw - 24px);
+  }
+
+  .login-toast {
+    top: auto;
+    right: auto;
+    bottom: 12px;
+    left: 12px;
+  }
+
+  .login-toast.app-toast-info {
+    width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
   }
 }

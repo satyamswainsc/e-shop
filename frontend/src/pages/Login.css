@@ -37,30 +37,6 @@
   );
 }
 
-.brand-notice {
-  position: absolute;
-  z-index: 11;
-  right: 8%;
-  bottom: 22px;
-  left: 8%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 10px 14px;
-  border-radius: 9px;
-  background: #e9fbf7;
-  color: #202939;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.brand-notice svg {
-  flex-shrink: 0;
-  color: #2ab59c;
-}
-
 .e-shop-logo {
   width: 73%;
   max-width: 330px;
@@ -508,13 +484,6 @@
   font-size: 9px;
 }
 
-.demo-note {
-  margin: 8px 0 0;
-  color: #778092;
-  font-size: 10px;
-  line-height: 1.5;
-}
-
 .resend-row {
   margin: 13px 0 0;
   color: #202939;
@@ -533,14 +502,6 @@
 
 .resend-row button:hover {
   text-decoration: underline;
-}
-
-.resend-notice {
-  margin: 8px 0 0;
-  color: #778092;
-  font-size: 10px;
-  line-height: 1.5;
-  text-align: center;
 }
 
 .password-wrapper {
@@ -717,10 +678,6 @@
     gap: 8px;
     text-align: center;
     line-height: 1.6;
-  }
-
-  .brand-notice {
-    display: none;
   }
 
   .otp-fields {

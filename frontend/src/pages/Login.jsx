@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 
@@ -13,9 +13,14 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+import NotificationToast from "../components/NotificationToast";
 import "./Login.css";
 
 const API = "http://localhost:5000/api/auth";
+const OTP_ENTRY_MESSAGE =
+  "Enter the verification code configured for your account. Demo mode: no SMS is sent; use the code saved to your account.";
+const OTP_DEMO_MESSAGE =
+  "Demo mode: SMS delivery is not configured. Use the code saved to your account.";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -34,6 +39,12 @@ export default function Login() {
   const otpInputRefs = useRef([]);
 
   const isPhoneValid = /^\d{8}$/.test(phone);
+
+  useEffect(() => {
+    if (!resendMessage) return undefined;
+    const timer = window.setTimeout(() => setResendMessage(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [resendMessage]);
 
   function reset() {
     setStep("phone");
@@ -93,7 +104,7 @@ export default function Login() {
     setMethod(selectedMethod);
     setStep("credentials");
     setError("");
-    setResendMessage("");
+    setResendMessage(selectedMethod === "otp" ? OTP_ENTRY_MESSAGE : "");
     setOtp("");
     setPassword("");
   }
@@ -201,13 +212,6 @@ export default function Login() {
           <div className="decor-circle circle-six" />
 
           <div className="e-shop-logo">E-Shop</div>
-
-          {step === "credentials" && method === "otp" && (
-            <div className="brand-notice">
-              <CheckCircle2 size={16} />
-              <span>Enter the verification code configured for your account</span>
-            </div>
-          )}
         </aside>
 
         {/* RIGHT LOGIN PANEL */}
@@ -401,9 +405,6 @@ export default function Login() {
                         </div>
                       )}
 
-                      <p className="demo-note">
-                        Demo mode: no SMS is sent. Use the code saved to your account.
-                      </p>
                     </div>
                   ) : (
                     <div className="form-group">
@@ -466,9 +467,7 @@ export default function Login() {
                         type="button"
                         onClick={() => {
                           setError("");
-                          setResendMessage(
-                            "Demo mode: SMS delivery is not configured. Use the code saved to your account."
-                          );
+                          setResendMessage(OTP_DEMO_MESSAGE);
                         }}
                       >
                         Resend link
@@ -487,11 +486,6 @@ export default function Login() {
                     >
                       Choose another login method
                     </button>
-                  )}
-                  {resendMessage && (
-                    <p className="resend-notice" role="status">
-                      {resendMessage}
-                    </p>
                   )}
                 </form>
               )}
@@ -521,6 +515,14 @@ export default function Login() {
 
         </section>
       </div>
+      {resendMessage && (
+        <NotificationToast
+          kind="info"
+          className="login-toast"
+          message={resendMessage}
+          onDismiss={() => setResendMessage("")}
+        />
+      )}
     </div>
   );
 }

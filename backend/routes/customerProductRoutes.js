@@ -2,10 +2,10 @@ const express = require("express");
 const Product = require("../models/Product");
 const User = require("../models/User");
 const authenticate = require("../middleware/authMiddleware");
+const getOrderTotals = require("../utils/orderTotals");
 
 const router = express.Router();
 const CART_QUANTITY_LIMIT = 5;
-const TAX_RATE = 0.19;
 
 router.use(authenticate);
 
@@ -26,13 +26,10 @@ async function getCartSummary(cart) {
     (total, item) => total + item.price * item.quantity,
     0
   );
-  const tax = Math.round(subtotal * TAX_RATE * 100) / 100;
 
   return {
     items,
-    subtotal,
-    tax,
-    total: subtotal + tax,
+    ...getOrderTotals(subtotal, "ship"),
   };
 }
 

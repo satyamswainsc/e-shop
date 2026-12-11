@@ -660,7 +660,7 @@ export default function CheckoutPage() {
             />
             <Truck size={19} />
             <span><strong>Ship to address</strong><small>Delivered to your door</small></span>
-            <b>6.5 TND</b>
+            <b>6.00 TND</b>
           </label>
           <label className={deliveryMethod === "pickup" ? "selected" : ""}>
             <input

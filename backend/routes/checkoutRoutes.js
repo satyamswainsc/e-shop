@@ -8,39 +8,11 @@ const PaymentCard = require("../models/PaymentCard");
 const Product = require("../models/Product");
 const User = require("../models/User");
 const authenticate = require("../middleware/authMiddleware");
+const getOrderTotals = require("../utils/orderTotals");
 
 const router = express.Router();
-const TAX_RATE = 0.19;
-const TAX_STAMP = 1;
-const SHIPPING_FEE = 6.5;
-const DEMO_COUPON = "ESHOP15";
 
 router.use(authenticate);
-
-function getCheckoutTotals(subtotal, deliveryMethod, couponCode) {
-  const normalizedCoupon = couponCode.trim().toUpperCase();
-  if (normalizedCoupon && normalizedCoupon !== DEMO_COUPON) {
-    return { error: "This promo code is not valid." };
-  }
-
-  const discount =
-    normalizedCoupon === DEMO_COUPON
-      ? Math.round(subtotal * 0.15 * 100) / 100
-      : 0;
-  const taxableSubtotal = subtotal - discount;
-  const tax = Math.round(taxableSubtotal * TAX_RATE * 100) / 100;
-  const shipping = deliveryMethod === "ship" ? SHIPPING_FEE : 0;
-
-  return {
-    subtotal,
-    shipping,
-    tax,
-    taxStamp: TAX_STAMP,
-    discount,
-    couponCode: normalizedCoupon,
-    total: Math.round((taxableSubtotal + shipping + tax + TAX_STAMP) * 100) / 100,
-  };
-}
 
 async function getUserCart(userId) {
   const user = await User.findById(userId).select("cart").lean().exec();
@@ -168,7 +140,7 @@ router.post("/checkout/quote", async (req, res) => {
     const cart = await getUserCart(req.userId);
     if (cart.error) return res.status(cart.status).json({ message: cart.error });
 
-    const totals = getCheckoutTotals(
+    const totals = getOrderTotals(
       cart.subtotal,
       deliveryMethod,
       typeof req.body?.couponCode === "string" ? req.body.couponCode : ""
@@ -228,7 +200,7 @@ router.post("/checkout", async (req, res) => {
 
     const couponCode =
       typeof req.body.couponCode === "string" ? req.body.couponCode : "";
-    const totals = getCheckoutTotals(
+    const totals = getOrderTotals(
       cart.subtotal,
       req.body.deliveryMethod,
       couponCode
