@@ -255,7 +255,7 @@ function ProductListing() {
             <button
               type="button"
               aria-label="My cart"
-              onClick={() => setToast("Your cart is coming soon")}
+              onClick={() => navigate("/cart")}
             >
               <ShoppingCart size={18} />
             </button>

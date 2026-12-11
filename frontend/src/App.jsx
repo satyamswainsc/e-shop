@@ -5,6 +5,7 @@ import Dashboard from "./pages/Dashboard";
 import ProductListing from "./pages/ProductListing";
 import ComparisonPage from "./pages/ComparisonPage";
 import ProductDetail from "./pages/ProductDetail";
+import CartPage from "./pages/CartPage";
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem("token");
@@ -47,6 +48,15 @@ export default function App() {
         element={
           <ProtectedRoute>
             <ProductListing />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/cart"
+        element={
+          <ProtectedRoute>
+            <CartPage />
           </ProtectedRoute>
         }
       />

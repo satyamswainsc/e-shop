@@ -272,7 +272,8 @@ function ProductDetail({ productId }) {
         kind: "success",
         message: alreadyCompared
           ? "The product was removed from your comparison list."
-          : "The product was added to your comparison list.",
+          : "The product was added to",
+        linkLabel: alreadyCompared ? "" : "your comparison list",
       });
     } catch (storageError) {
       console.error("Unable to update comparison list", storageError);
@@ -324,14 +325,7 @@ function ProductDetail({ productId }) {
             <button
               type="button"
               aria-label="My cart"
-              onClick={() =>
-                setToast({
-                  kind: "success",
-                  message: cartQuantity
-                    ? `${cartQuantity} item${cartQuantity === 1 ? "" : "s"} in your cart.`
-                    : "Your cart is empty.",
-                })
-              }
+              onClick={() => navigate("/cart")}
             >
               <ShoppingCart size={18} />
               {cartQuantity > 0 && <span className="detail-cart-count">{cartQuantity}</span>}
@@ -584,7 +578,21 @@ function ProductDetail({ productId }) {
           <span className="detail-toast-mark">
             {toast.kind === "error" ? <X size={14} /> : <Check size={14} />}
           </span>
-          <span>{toast.message}</span>
+          <span className="detail-toast-message">
+            {toast.message}
+            {toast.linkLabel && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  className="detail-toast-link"
+                  onClick={() => navigate("/compare")}
+                >
+                  {toast.linkLabel}
+                </button>
+              </>
+            )}
+          </span>
           <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>
             <X size={14} />
           </button>

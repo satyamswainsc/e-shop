@@ -456,6 +456,10 @@ function Dashboard() {
                           navigate("/compare");
                           return;
                         }
+                        if (item === "My Cart") {
+                          navigate("/cart");
+                          return;
+                        }
                         showToast(`${item} will be available in the next step`);
                       }}
                     >
@@ -478,7 +482,7 @@ function Dashboard() {
               type="button"
               className="header-cart"
               aria-label="My cart"
-              onClick={() => showToast("Your cart is coming soon")}
+              onClick={() => navigate("/cart")}
             >
               <ShoppingCart size={18} />
             </button>

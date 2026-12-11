@@ -154,7 +154,7 @@ function ComparisonPage() {
             <button type="button" onClick={() => navigate("/dashboard")}>
               <UserRound size={16} /> <span>My Account</span>
             </button>
-            <button type="button" aria-label="My cart" onClick={() => setToast("Your cart is coming soon")}>
+            <button type="button" aria-label="My cart" onClick={() => navigate("/cart")}>
               <ShoppingCart size={18} />
             </button>
           </div>
