@@ -3,7 +3,12 @@ const TAX_STAMP = 1;
 const SHIPPING_FEE = 6;
 const DEMO_COUPON = "ESHOP15";
 
-function getOrderTotals(subtotal, deliveryMethod, couponCode = "") {
+function getOrderTotals(
+  subtotal,
+  deliveryMethod,
+  couponCode = "",
+  hasItems = subtotal > 0
+) {
   const normalizedCoupon = couponCode.trim().toUpperCase();
   if (normalizedCoupon && normalizedCoupon !== DEMO_COUPON) {
     return { error: "This promo code is not valid." };
@@ -15,17 +20,19 @@ function getOrderTotals(subtotal, deliveryMethod, couponCode = "") {
       : 0;
   const taxableSubtotal = subtotal - discount;
   const tax = Math.round(taxableSubtotal * TAX_RATE * 100) / 100;
-  const shipping = deliveryMethod === "ship" ? SHIPPING_FEE : 0;
+  const shipping =
+    hasItems && deliveryMethod === "ship" ? SHIPPING_FEE : 0;
+  const taxStamp = hasItems ? TAX_STAMP : 0;
 
   return {
     subtotal,
     shipping,
     tax,
-    taxStamp: TAX_STAMP,
+    taxStamp,
     discount,
     couponCode: normalizedCoupon,
     total:
-      Math.round((taxableSubtotal + shipping + tax + TAX_STAMP) * 100) / 100,
+      Math.round((taxableSubtotal + shipping + tax + taxStamp) * 100) / 100,
   };
 }
 

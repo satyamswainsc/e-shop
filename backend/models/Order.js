@@ -6,6 +6,10 @@ const orderItemSchema = new mongoose.Schema(
     title: { type: String, required: true },
     brand: { type: String, required: true },
     image: { type: String, required: true },
+    specifications: {
+      type: mongoose.Schema.Types.Mixed,
+      default: () => ({}),
+    },
     price: { type: Number, required: true, min: 0 },
     quantity: { type: Number, required: true, min: 1, max: 5 },
   },

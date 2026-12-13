@@ -29,7 +29,7 @@ async function getCartSummary(cart) {
 
   return {
     items,
-    ...getOrderTotals(subtotal, "ship"),
+    ...getOrderTotals(subtotal, "ship", "", items.length > 0),
   };
 }
 

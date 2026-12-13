@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
-  ArrowLeft,
+  ChevronDown,
   CheckCircle2,
   ChevronRight,
   CreditCard,
   Headphones,
   MapPin,
-  PackageCheck,
+  Search,
   ShoppingCart,
   Truck,
   UserRound,
@@ -105,7 +105,7 @@ function CheckoutAddressFields({
       {includeNames && (
         <>
           <label className="checkout-field">
-            First name
+            <span>First name</span>
             <input
               id={`${idPrefix}-first-name`}
               name="firstName"
@@ -116,7 +116,7 @@ function CheckoutAddressFields({
             />
           </label>
           <label className="checkout-field">
-            Last name
+            <span>Last name</span>
             <input
               id={`${idPrefix}-last-name`}
               name="lastName"
@@ -129,7 +129,7 @@ function CheckoutAddressFields({
         </>
       )}
       <label className="checkout-field">
-        State / governorate
+        <span>State / governorate</span>
         <select
           id={`${idPrefix}-state`}
           name="state"
@@ -146,7 +146,7 @@ function CheckoutAddressFields({
         </select>
       </label>
       <label className="checkout-field checkout-field-wide">
-        Street address
+        <span>Street address</span>
         <textarea
           id={`${idPrefix}-street`}
           name="street"
@@ -158,7 +158,7 @@ function CheckoutAddressFields({
         />
       </label>
       <label className="checkout-field">
-        Postal code
+        <span>Postal code</span>
         <input
           id={`${idPrefix}-postal-code`}
           name="postalCode"
@@ -177,11 +177,33 @@ function CheckoutAddressFields({
 }
 
 function CheckoutHeader({ navigate, itemCount }) {
+  const categories = [
+    ["Phones", "Telephones"],
+    ["Tablets", "Tablets"],
+    ["Accessories", "Accessories"],
+    ["Internet", "Connectivity"],
+    ["TV & Audio", "Accessories"],
+  ];
+
   return (
     <header className="checkout-header">
       <div className="checkout-topline">
-        <div className="checkout-header-inner">
-          <span>Personal</span>
+        <div className="checkout-header-inner checkout-topline-inner">
+          <div className="checkout-topline-options">
+            <span className="checkout-personal-tab">Personal</span>
+            <span className="checkout-business-tab">Business</span>
+            <button
+              type="button"
+              className="checkout-search-button"
+              aria-label="Search products"
+              onClick={() => navigate("/products")}
+            >
+              <Search size={16} />
+            </button>
+          </div>
+          <span className="checkout-language">
+            🇬🇧 English <ChevronDown size={12} />
+          </span>
         </div>
       </div>
       <div className="checkout-header-inner checkout-mainline">
@@ -192,6 +214,20 @@ function CheckoutHeader({ navigate, itemCount }) {
         >
           E-Shop
         </button>
+        <nav className="checkout-main-nav" aria-label="Shop categories">
+          {categories.map(([label, category]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() =>
+                navigate(`/products?category=${encodeURIComponent(category)}`)
+              }
+            >
+              {label}
+              <ChevronDown size={11} />
+            </button>
+          ))}
+        </nav>
         <div className="checkout-header-actions">
           <AccountMenu />
           <button
@@ -209,7 +245,7 @@ function CheckoutHeader({ navigate, itemCount }) {
   );
 }
 
-function CheckoutStepper({ step }) {
+function CheckoutStepper({ step, onStepChange }) {
   const steps = [
     { title: "Personal information", icon: UserRound },
     { title: "Delivery", icon: Truck },
@@ -229,10 +265,18 @@ function CheckoutStepper({ step }) {
             }`}
             aria-current={isCurrent ? "step" : undefined}
           >
-            <span className="checkout-step-icon">
-              {isComplete ? <CheckCircle2 size={18} /> : <Icon size={17} />}
-            </span>
-            <span>{title}</span>
+            <button
+              type="button"
+              className="checkout-step-control"
+              disabled={index + 1 >= step}
+              aria-label={`Go to ${title}`}
+              onClick={() => onStepChange(index + 1)}
+            >
+              <span className="checkout-step-icon">
+                {isComplete ? <CheckCircle2 size={18} /> : <Icon size={17} />}
+              </span>
+              <span>{title}</span>
+            </button>
           </li>
         );
       })}
@@ -267,7 +311,7 @@ function OrderTotals({ quote, completed = false }) {
         </div>
       )}
       <div className="checkout-total-row">
-        <span>{completed ? "Paid total" : "Total"}</span>
+        <span>{completed && quote.discount > 0 ? "After discount" : "Total"}</span>
         <strong>{formatCurrency(quote.total)}</strong>
       </div>
       <p>Including applicable taxes</p>
@@ -293,34 +337,67 @@ function OrderItems({ items }) {
   );
 }
 
-function CheckoutSummary({ quote, loading, error }) {
+function CheckoutHelpCard({ success = false }) {
+  return (
+    <section className="checkout-help-card">
+      <span className="checkout-help-icon">
+        <Headphones size={20} />
+      </span>
+      <h2>Need help?</h2>
+      <p>
+        {success
+          ? "Our support team is available to help with your order or account questions."
+          : "Our customer care team is here to help with your order."}
+      </p>
+      <a href="mailto:support@eshop.tn">Contact support</a>
+      <span className="checkout-help-hours">Available every day</span>
+    </section>
+  );
+}
+
+function CheckoutSummary() {
   return (
     <aside className="checkout-help-column">
-      <section className="checkout-help-card">
-        <span className="checkout-help-icon">
-          <Headphones size={20} />
-        </span>
-        <h2>Need help?</h2>
-        <p>Our customer care team is here to help you with your order.</p>
-        <a href="mailto:support@eshop.tn">Contact support</a>
-        <span className="checkout-help-hours">Available every day</span>
-      </section>
-      <section className="checkout-mini-summary">
-        <h2>Order summary</h2>
-        {loading ? (
-          <p role="status">Calculating your order…</p>
-        ) : error ? (
-          <p className="checkout-summary-error" role="alert">{error}</p>
-        ) : quote ? (
-          <>
-            <span>{quote.items.length} product{quote.items.length === 1 ? "" : "s"}</span>
-            <OrderTotals quote={quote} />
-          </>
-        ) : (
-          <p>Your order summary will appear here.</p>
-        )}
-      </section>
+      <CheckoutHelpCard />
     </aside>
+  );
+}
+
+function PurchasedOrderItems({ items }) {
+  return (
+    <div className="checkout-purchased-items">
+      {items.map((item) => {
+        const specifications =
+          item.specifications && typeof item.specifications === "object"
+            ? item.specifications
+            : {};
+        const color = specifications.Color || specifications.Colour;
+        const capacity =
+          specifications.Capacity ||
+          specifications.Memory ||
+          specifications.Storage;
+
+        return (
+          <article className="checkout-purchased-item" key={item.productId}>
+            <div className="checkout-purchased-image">
+              <img src={item.image} alt={item.title} />
+            </div>
+            <div className="checkout-purchased-info">
+              <strong>{item.title}</strong>
+              <b>{formatCurrency(item.price * item.quantity)}</b>
+              {(color || capacity) && (
+                <small>
+                  {color && <>Color: {color}</>}
+                  {color && capacity && " · "}
+                  {capacity && <>Capacity: {capacity}</>}
+                </small>
+              )}
+            </div>
+            <span className="checkout-purchased-quantity">{item.quantity}</span>
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
@@ -570,7 +647,7 @@ export default function CheckoutPage() {
         </fieldset>
         <div className="checkout-form-grid">
           <label className="checkout-field">
-            First name <i>*</i>
+            <span>First name <i>*</i></span>
             <input
               name="firstName"
               autoComplete="given-name"
@@ -581,7 +658,7 @@ export default function CheckoutPage() {
             />
           </label>
           <label className="checkout-field">
-            Last name <i>*</i>
+            <span>Last name <i>*</i></span>
             <input
               name="lastName"
               autoComplete="family-name"
@@ -592,7 +669,7 @@ export default function CheckoutPage() {
             />
           </label>
           <label className="checkout-field checkout-field-wide">
-            Email address <i>*</i>
+            <span>Email address <i>*</i></span>
             <input
               type="email"
               name="email"
@@ -604,7 +681,7 @@ export default function CheckoutPage() {
             />
           </label>
           <label className="checkout-field checkout-phone-field checkout-field-wide">
-            Phone number <i>*</i>
+            <span>Phone number <i>*</i></span>
             <span className="checkout-phone-input">
               <span aria-label="Tunisia country code">🇹🇳 +216</span>
               <input
@@ -631,7 +708,7 @@ export default function CheckoutPage() {
             disabled={!personalInfoValid}
             onClick={() => setStep(2)}
           >
-            Continue to delivery <ChevronRight size={16} />
+            Next
           </button>
         </div>
       </>
@@ -644,7 +721,7 @@ export default function CheckoutPage() {
         <div className="checkout-card-heading">
           <span>02</span>
           <div>
-            <h1>Delivery</h1>
+            <h1>Delivery method</h1>
             <p>Choose how you would like to receive your order.</p>
           </div>
         </div>
@@ -724,17 +801,14 @@ export default function CheckoutPage() {
             />
           )}
         </section>
-        <div className="checkout-form-actions checkout-split-actions">
-          <button type="button" className="checkout-back-button" onClick={() => setStep(1)}>
-            <ArrowLeft size={15} /> Back
-          </button>
+        <div className="checkout-form-actions">
           <button
             type="button"
             className="checkout-primary-button"
             disabled={!deliveryInfoValid}
             onClick={() => setStep(3)}
           >
-            Continue to payment <ChevronRight size={16} />
+            Next
           </button>
         </div>
       </>
@@ -748,33 +822,67 @@ export default function CheckoutPage() {
         <div className="checkout-card-heading">
           <span>03</span>
           <div>
-            <h1>Payment and review</h1>
+            <h1>Payment</h1>
             <p>Review your order and confirm payment securely.</p>
           </div>
         </div>
         <div className="checkout-review-list">
-          <section className="checkout-review-section">
-            <div className="checkout-review-heading">
+          <details className="checkout-review-section checkout-review-details">
+            <summary className="checkout-review-summary">
               <h2>Personal information</h2>
+              <ChevronDown size={15} aria-hidden="true" />
+            </summary>
+            <div className="checkout-review-content">
+              <p>{personalInfo.salutation} {personalInfo.firstName} {personalInfo.lastName}</p>
+              <p>{personalInfo.email} · +216 {personalInfo.phone}</p>
               <button type="button" onClick={() => setStep(1)}>Edit</button>
             </div>
-            <p>{personalInfo.salutation} {personalInfo.firstName} {personalInfo.lastName}</p>
-            <p>{personalInfo.email} · +216 {personalInfo.phone}</p>
-          </section>
-          <section className="checkout-review-section">
-            <div className="checkout-review-heading">
-              <h2>{deliveryMethod === "ship" ? "Delivery address" : "Pick up"}</h2>
-              <button type="button" onClick={() => setStep(2)}>Edit</button>
+          </details>
+          <details className="checkout-review-section checkout-review-details" open>
+            <summary className="checkout-review-summary">
+              <h2>{deliveryMethod === "ship" ? "Delivery" : "Pick up"}</h2>
+              <span className="checkout-review-status">
+                {deliveryMethod === "ship" ? "Ship" : "Free"}
+              </span>
+              <ChevronDown size={15} aria-hidden="true" />
+            </summary>
+            <div className="checkout-review-content">
+              {deliveryMethod === "ship" ? (
+                <div className="checkout-review-address">
+                  <div>
+                    <p>
+                      {personalInfo.firstName} {personalInfo.lastName},{" "}
+                      {shippingAddress.street}
+                    </p>
+                    <p>{shippingAddress.state}, Tunisia, {shippingAddress.postalCode}</p>
+                    {!invoiceSameAsShipping && (
+                      <p>
+                        Invoice: {invoice.street}, {invoice.state} {invoice.postalCode}
+                      </p>
+                    )}
+                  </div>
+                  <button type="button" onClick={() => setStep(2)}>Edit</button>
+                </div>
+              ) : (
+                <div className="checkout-review-address">
+                  <p>Pick up at an E-Shop location · Free</p>
+                  <button type="button" onClick={() => setStep(2)}>Edit</button>
+                </div>
+              )}
+              {deliveryMethod === "ship" && invoiceSameAsShipping && (
+                <button
+                  type="button"
+                  className="checkout-review-link"
+                  onClick={() => {
+                    setInvoiceSameAsShipping(false);
+                    setStep(2);
+                  }}
+                >
+                  Use a different address
+                </button>
+              )}
             </div>
-            {deliveryMethod === "ship" ? (
-              <p>{shippingAddress.street}, {shippingAddress.state} {shippingAddress.postalCode}</p>
-            ) : (
-              <p>Pick up at an E-Shop location · Free</p>
-            )}
-            <p>
-              Invoice: {invoice.street}, {invoice.state} {invoice.postalCode}
-            </p>
-          </section>
+          </details>
         </div>
 
         <section className="checkout-payment-section">
@@ -790,7 +898,7 @@ export default function CheckoutPage() {
           </div>
           <form onSubmit={submitPayment} noValidate>
             <label className="checkout-field checkout-card-number-field">
-              Card number <i>*</i>
+              <span>Card number <i>*</i></span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -844,16 +952,13 @@ export default function CheckoutPage() {
             </div>
             {quoteError && <p className="checkout-inline-error" role="alert">{quoteError}</p>}
             {quote && <OrderTotals quote={quote} />}
-            <div className="checkout-form-actions checkout-split-actions">
-              <button type="button" className="checkout-back-button" onClick={() => setStep(2)}>
-                <ArrowLeft size={15} /> Back
-              </button>
+            <div className="checkout-form-actions">
               <button
                 type="submit"
                 className="checkout-primary-button checkout-pay-button"
                 disabled={submitting || quoteLoading || !quote}
               >
-                {submitting ? "Verifying payment…" : `Pay ${quote ? formatCurrency(quote.total) : ""}`}
+                {submitting ? "Verifying payment…" : "Pay now"}
               </button>
             </div>
           </form>
@@ -866,47 +971,71 @@ export default function CheckoutPage() {
     if (!order) return null;
     return (
       <section className="checkout-success">
-        <span className="checkout-success-icon"><PackageCheck size={30} /></span>
-        <p className="checkout-success-eyebrow">Payment approved</p>
-        <h1>Your order has been placed!</h1>
-        <p className="checkout-success-message">
-          Thank you, {order.customer.firstName}. We have received your order.
-        </p>
-        <div className="checkout-success-number">
-          <span>Order number</span>
-          <strong>{order.orderNumber}</strong>
-        </div>
-        <div className="checkout-success-details">
+        <div className="checkout-success-banner" role="status">
+          <CheckCircle2 size={22} aria-hidden="true" />
           <div>
-            <h2>Delivery</h2>
-            <p>
-              {order.deliveryMethod === "pickup"
-                ? "Pick up at an E-Shop location"
-                : `${order.shippingAddress.street}, ${order.shippingAddress.state} ${order.shippingAddress.postalCode}`}
-            </p>
-          </div>
-          <div>
-            <h2>Payment</h2>
-            <p>Credit card ending in {order.payment.cardLastFour}</p>
+            <h1>Product purchased successfully!</h1>
+            <p>Order {order.orderNumber}</p>
           </div>
         </div>
-        <OrderItems items={order.items} />
-        <OrderTotals quote={order} completed />
-        <div className="checkout-success-actions">
-          <button type="button" className="checkout-primary-button" onClick={() => navigate("/dashboard")}>
-            Continue shopping
+
+        <section className="checkout-success-summary">
+          <h2>Order summary</h2>
+          <PurchasedOrderItems items={order.items} />
+
+          <section className="checkout-success-section">
+            <h3>Delivery method</h3>
+            <div className="checkout-success-info-row">
+              <span>{order.deliveryMethod === "ship" ? "Ship" : "Pick up"}</span>
+              {order.deliveryMethod === "ship" ? (
+                <Truck size={17} aria-hidden="true" />
+              ) : (
+                <MapPin size={17} aria-hidden="true" />
+              )}
+            </div>
+          </section>
+
+          {order.deliveryMethod === "ship" && order.shippingAddress && (
+            <section className="checkout-success-section">
+              <h3>Address</h3>
+              <div className="checkout-success-address">
+                <strong>
+                  {order.shippingAddress.firstName} {order.shippingAddress.lastName},{" "}
+                  {order.shippingAddress.street}
+                </strong>
+                <span>
+                  {order.shippingAddress.state}, {order.shippingAddress.postalCode}, Tunisia
+                </span>
+              </div>
+            </section>
+          )}
+
+          <section className="checkout-success-section">
+            <h3>Payment</h3>
+            <div className="checkout-success-payment">
+              <span>Pay with credit card</span>
+              <span className="checkout-success-card-brands" aria-label="Accepted cards">
+                <b>VISA</b><b>Mastercard</b>
+              </span>
+            </div>
+          </section>
+
+          <OrderTotals quote={order} completed />
+          <button
+            type="button"
+            className="checkout-success-shop-button"
+            onClick={() => navigate("/products")}
+          >
+            Back to Shopping
           </button>
-          <button type="button" className="checkout-back-button" onClick={() => navigate("/orders")}>
-            View my orders
-          </button>
-        </div>
+        </section>
       </section>
     );
   }
 
   return (
     <div className="checkout-page">
-      <CheckoutHeader navigate={navigate} itemCount={itemCount} />
+      <CheckoutHeader navigate={navigate} itemCount={order ? 0 : itemCount} />
       <main className="checkout-layout">
         <nav className="checkout-breadcrumb" aria-label="Breadcrumb">
           <button type="button" onClick={() => navigate("/dashboard")}>Homepage</button>
@@ -937,30 +1066,26 @@ export default function CheckoutPage() {
           </section>
         ) : (
           <>
-            <div className="checkout-page-title">
-              <div>
-                <h1>{order ? "Order complete" : "Checkout"}</h1>
-                <p>Complete your order in a few simple steps.</p>
-              </div>
-              {!order && <span>{itemCount} item{itemCount === 1 ? "" : "s"}</span>}
-            </div>
-            {!order && <CheckoutStepper step={step} />}
             <div className={`checkout-content-grid${order ? " checkout-content-success" : ""}`}>
-              <section className="checkout-form-card">
-                {order
-                  ? renderSuccess()
-                  : step === 1
-                    ? renderPersonalStep()
-                    : step === 2
-                      ? renderDeliveryStep()
-                      : renderPaymentStep()}
-              </section>
-              {!order && (
-                <CheckoutSummary
-                  quote={quote}
-                  loading={quoteLoading}
-                  error={quoteError}
-                />
+              {order ? (
+                <>
+                  {renderSuccess()}
+                  <aside className="checkout-success-help">
+                    <CheckoutHelpCard success />
+                  </aside>
+                </>
+              ) : (
+                <>
+                  <section className="checkout-form-card">
+                    <CheckoutStepper step={step} onStepChange={setStep} />
+                    {step === 1
+                      ? renderPersonalStep()
+                      : step === 2
+                        ? renderDeliveryStep()
+                        : renderPaymentStep()}
+                  </section>
+                  <CheckoutSummary />
+                </>
               )}
             </div>
           </>

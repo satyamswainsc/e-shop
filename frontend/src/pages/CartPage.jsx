@@ -349,7 +349,11 @@ export default function CartPage() {
                   </div>
                   <div>
                     <dt>Shipping</dt>
-                    <dd>{Number(cart.shipping) > 0 ? formatCurrency(cart.shipping) : "Free"}</dd>
+                    <dd>
+                      {cart.items.length > 0 && Number(cart.shipping) === 0
+                        ? "Free"
+                        : formatCurrency(cart.shipping)}
+                    </dd>
                   </div>
                   <div>
                     <dt>Tax</dt>

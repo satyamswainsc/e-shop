@@ -143,7 +143,8 @@ router.post("/checkout/quote", async (req, res) => {
     const totals = getOrderTotals(
       cart.subtotal,
       deliveryMethod,
-      typeof req.body?.couponCode === "string" ? req.body.couponCode : ""
+      typeof req.body?.couponCode === "string" ? req.body.couponCode : "",
+      cart.items.length > 0
     );
     if (totals.error) return res.status(400).json({ message: totals.error });
 
@@ -203,7 +204,8 @@ router.post("/checkout", async (req, res) => {
     const totals = getOrderTotals(
       cart.subtotal,
       req.body.deliveryMethod,
-      couponCode
+      couponCode,
+      cart.items.length > 0
     );
     if (totals.error) return res.status(400).json({ message: totals.error });
 
@@ -246,6 +248,7 @@ router.post("/checkout", async (req, res) => {
         title: item.title,
         brand: item.brand,
         image: item.image,
+        specifications: item.specifications,
         price: item.price,
         quantity: item.quantity,
       })),
