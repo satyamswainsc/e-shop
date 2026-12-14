@@ -6,14 +6,15 @@ import {
   Minus,
   PackageOpen,
   Plus,
-  ShoppingCart,
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
+import { notifyCartUpdated } from "../utils/cartEvents";
 import "./CartPage.css";
 
 const CUSTOMER_API = "http://localhost:5000/api";
@@ -144,6 +145,7 @@ export default function CartPage() {
         throw new Error("The cart service returned an invalid response.");
       }
       setCart(data);
+      notifyCartUpdated(data);
       setToast({ kind: "success", message: `${product.title} quantity updated.` });
     } catch (error) {
       setToast({
@@ -168,6 +170,7 @@ export default function CartPage() {
         throw new Error("The cart service returned an invalid response.");
       }
       setCart(data);
+      notifyCartUpdated(data);
       setToast({ kind: "success", message: `${product.title} was removed from your cart.` });
     } catch (error) {
       setToast({
@@ -216,15 +219,7 @@ export default function CartPage() {
           <div className="cart-header-actions">
             <AccountMenu
             />
-            <button
-              type="button"
-              className="cart-header-cart"
-              aria-label={`My cart${itemCount ? `, ${itemCount} items` : ""}`}
-              aria-current="page"
-            >
-              <ShoppingCart size={18} />
-              {itemCount > 0 && <span className="cart-header-count">{itemCount}</span>}
-            </button>
+            <CartHeaderButton className="cart-header-cart" current />
           </div>
         </div>
       </header>

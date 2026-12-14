@@ -435,7 +435,7 @@
     gap: 12px;
   }
 
-  .comparison-header-actions span {
+  .comparison-header-actions .account-trigger span {
     display: none;
   }
 

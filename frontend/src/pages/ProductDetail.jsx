@@ -13,9 +13,11 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
+import { notifyCartUpdated } from "../utils/cartEvents";
 import "./ProductDetail.css";
 
 const API = "http://localhost:5000/api/products";
@@ -241,6 +243,7 @@ function ProductDetail({ productId }) {
       );
       const item = data.items.find((entry) => entry.id === product.id);
       setCartQuantity(item?.quantity || cartQuantity + 1);
+      notifyCartUpdated(data);
       setToast({ kind: "success", message: "Item successfully added to cart." });
     } catch (requestError) {
       showActionError(requestError, "The product could not be added to your cart.");
@@ -321,14 +324,7 @@ function ProductDetail({ productId }) {
           <div className="detail-header-actions">
             <AccountMenu
             />
-            <button
-              type="button"
-              aria-label="My cart"
-              onClick={() => navigate("/cart")}
-            >
-              <ShoppingCart size={18} />
-              {cartQuantity > 0 && <span className="detail-cart-count">{cartQuantity}</span>}
-            </button>
+            <CartHeaderButton className="detail-header-cart" />
           </div>
         </div>
       </header>

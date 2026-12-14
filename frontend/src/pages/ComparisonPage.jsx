@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Image as ImageIcon, ShoppingCart } from "lucide-react";
+import { Image as ImageIcon } from "lucide-react";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
@@ -154,9 +155,7 @@ function ComparisonPage() {
           </button>
           <div className="comparison-header-actions">
             <AccountMenu />
-            <button type="button" aria-label="My cart" onClick={() => navigate("/cart")}>
-              <ShoppingCart size={18} />
-            </button>
+            <CartHeaderButton className="comparison-header-cart" />
           </div>
         </div>
       </header>

@@ -6,11 +6,11 @@ import {
   Heart,
   Image as ImageIcon,
   Search,
-  ShoppingCart,
   X,
 } from "lucide-react";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
@@ -429,13 +429,7 @@ function ProductListing() {
           <div className="listing-header-actions">
             <AccountMenu
             />
-            <button
-              type="button"
-              aria-label="My cart"
-              onClick={() => navigate("/cart")}
-            >
-              <ShoppingCart size={18} />
-            </button>
+            <CartHeaderButton className="listing-header-cart" />
           </div>
         </div>
       </header>

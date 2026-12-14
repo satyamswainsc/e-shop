@@ -20,6 +20,10 @@ body,
   padding: 0;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 button,
 input {
   font: inherit;

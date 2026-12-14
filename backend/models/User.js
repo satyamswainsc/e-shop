@@ -30,12 +30,14 @@ const userSchema = new mongoose.Schema({
     unique: true,
   },
 
-  otp: {
+  otpHash: {
     type: String,
+    select: false,
   },
 
-  password: {
+  passwordHash: {
     type: String,
+    select: false,
   },
 
   role: {

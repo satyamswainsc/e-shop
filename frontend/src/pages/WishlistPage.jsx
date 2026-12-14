@@ -4,14 +4,15 @@ import {
   AlertCircle,
   ChevronRight,
   Heart,
-  ShoppingCart,
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
 import NotificationToast from "../components/NotificationToast";
 import ShopInfoSections from "../components/ShopInfoSections";
+import { notifyCartUpdated } from "../utils/cartEvents";
 import "./WishlistPage.css";
 
 const API = "http://localhost:5000/api";
@@ -152,11 +153,12 @@ export default function WishlistPage() {
     setBusyItemId(product.id);
 
     try {
-      await axios.post(
+      const { data } = await axios.post(
         `${API}/cart/${encodeURIComponent(product.id)}`,
         {},
         authConfig()
       );
+      notifyCartUpdated(data);
       setAddedToCartIds((ids) => [...ids, product.id]);
       setToast({
         kind: "success",
@@ -199,13 +201,7 @@ export default function WishlistPage() {
           <div className="wishlist-header-actions">
             <AccountMenu
             />
-            <button
-              type="button"
-              aria-label="My cart"
-              onClick={() => navigate("/cart")}
-            >
-              <ShoppingCart size={18} />
-            </button>
+            <CartHeaderButton className="wishlist-header-cart" />
           </div>
         </div>
       </header>

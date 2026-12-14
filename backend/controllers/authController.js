@@ -1,132 +1,78 @@
-const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const User = require("../models/User");
 
-const validPhone = (phone, countryCode) =>
+const isValidPhone = (phone, countryCode) =>
   typeof phone === "string" &&
   /^\d{8}$/.test(phone) &&
   countryCode === "+216";
 
 exports.checkPhone = async (req, res) => {
+  const { phone, countryCode } = req.body || {};
+  if (!isValidPhone(phone, countryCode)) {
+    return res.status(400).json({ message: "Invalid phone number." });
+  }
+
   try {
-    const { phone, countryCode } = req.body;
+    const user = await User.exists({ countryCode, phone });
+    return res.json({ exists: Boolean(user) });
+  } catch (error) {
+    console.error("Phone validation failed:", error);
+    return res.status(500).json({ message: "Phone number could not be checked." });
+  }
+};
 
-    if (!validPhone(phone, countryCode)) {
-      return res.status(400).json({
-        code: "INVALID_PHONE",
-      });
-    }
+exports.login = async (req, res) => {
+  const { countryCode, phone, method, otp, password } = req.body || {};
+  if (!isValidPhone(phone, countryCode)) {
+    return res.status(400).json({ message: "Invalid phone number." });
+  }
 
-    const user = await User.findOne({
-      phone,
-      countryCode,
+  if (!["otp", "password"].includes(method)) {
+    return res.status(400).json({ message: "Select a valid login method." });
+  }
+
+  const credential = method === "otp" ? otp : password;
+  if (
+    typeof credential !== "string" ||
+    (method === "otp" ? !/^\d{6}$/.test(credential) : credential.length === 0)
+  ) {
+    return res.status(400).json({
+      message: method === "otp" ? "Enter a valid 6-digit code." : "Enter your password.",
     });
-
-    if (!user) {
-      return res.status(404).json({
-        code: "PHONE_NOT_FOUND",
-      });
-    }
-
-    res.json({ success: true });
-  } catch (error) {
-    res.status(500).json({ code: "SERVER_ERROR" });
   }
-};
 
-exports.loginWithPassword = async (req, res) => {
   try {
-    const { phone, countryCode, password } = req.body;
+    const user = await User.findOne({ countryCode, phone }).select(
+      "+passwordHash +otpHash"
+    );
+    const credentialHash =
+      method === "otp" ? user?.otpHash : user?.passwordHash;
 
-    if (
-      !validPhone(phone, countryCode) ||
-      typeof password !== "string"
-    ) {
-      return res.status(400).json({
-        code: "INVALID_INPUT",
-      });
+    if (!user || !credentialHash || !(await bcrypt.compare(credential, credentialHash))) {
+      return res.status(401).json({ message: "Invalid phone number or credentials." });
     }
 
-    const user = await User.findOne({
-      phone,
-      countryCode,
-    }).select("+passwordHash");
-
-    if (
-      !user ||
-      !(await bcrypt.compare(password, user.passwordHash))
-    ) {
-      return res.status(401).json({
-        code: "INVALID_CREDENTIALS",
-      });
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured.");
     }
 
     const token = jwt.sign(
-      { userId: user._id.toString() },
+      { id: user._id.toString(), role: user.role },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "1d" }
     );
 
-    res.json({ token });
+    return res.json({
+      token,
+      user: {
+        id: user._id,
+        phone: user.phone,
+        role: user.role,
+      },
+    });
   } catch (error) {
-    res.status(500).json({ code: "SERVER_ERROR" });
-  }
-};
-
-exports.loginWithOtp = async (req, res) => {
-  try {
-    const { phone, countryCode, otp } = req.body;
-
-    if (
-      !validPhone(phone, countryCode) ||
-      typeof otp !== "string" ||
-      !/^\d{6}$/.test(otp)
-    ) {
-      return res.status(400).json({
-        code: "INVALID_INPUT",
-      });
-    }
-
-    const user = await User.findOne({
-      phone,
-      countryCode,
-    }).select("+otpHash");
-
-    if (
-      !user ||
-      !(await bcrypt.compare(otp, user.otpHash))
-    ) {
-      return res.status(401).json({
-        code: "INVALID_CREDENTIALS",
-      });
-    }
-
-    const token = jwt.sign(
-      { userId: user._id.toString() },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
-    );
-
-    res.json({ token });
-  } catch (error) {
-    res.status(500).json({ code: "SERVER_ERROR" });
-  }
-};
-
-exports.getMe = async (req, res) => {
-  try {
-    const user = await User.findById(req.userId).select(
-      "phone countryCode role"
-    );
-
-    if (!user) {
-      return res.status(401).json({
-        code: "UNAUTHORIZED",
-      });
-    }
-
-    res.json({ user });
-  } catch (error) {
-    res.status(500).json({ code: "SERVER_ERROR" });
+    console.error("Login failed:", error);
+    return res.status(500).json({ message: "Login could not be completed." });
   }
 };

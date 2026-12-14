@@ -7,7 +7,6 @@ import {
   CreditCard,
   Headphones,
   MapPin,
-  Search,
   ShoppingCart,
   Truck,
   UserRound,
@@ -15,9 +14,15 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
+import { notifyCartUpdated } from "../utils/cartEvents";
 import "./CheckoutPage.css";
 
 const API = "http://localhost:5000/api";
+const NAME_PATTERN = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u;
+const INVALID_NAME_CHARACTERS = /[^\p{L}\p{M}'\u2019 -]/gu;
+const EMAIL_PATTERN =
+  /^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\.)+[A-Z]{2,}$/i;
 const GOVERNORATES = [
   "Ariana",
   "Béja",
@@ -64,6 +69,20 @@ function formatCurrency(value) {
 
 function getErrorMessage(error, fallback) {
   return error.response?.data?.message || error.message || fallback;
+}
+
+function getNameError(value, label) {
+  const name = value.trim();
+  if (!name) return `${label} is required.`;
+  return NAME_PATTERN.test(name)
+    ? ""
+    : "Use letters only; spaces, hyphens, and apostrophes are allowed.";
+}
+
+function getEmailError(value) {
+  const email = value.trim();
+  if (!email) return "Email address is required.";
+  return EMAIL_PATTERN.test(email) ? "" : "Enter a valid email address.";
 }
 
 function makeCheckoutRequestId() {
@@ -176,34 +195,12 @@ function CheckoutAddressFields({
   );
 }
 
-function CheckoutHeader({ navigate, itemCount }) {
-  const categories = [
-    ["Phones", "Telephones"],
-    ["Tablets", "Tablets"],
-    ["Accessories", "Accessories"],
-    ["Internet", "Connectivity"],
-    ["TV & Audio", "Accessories"],
-  ];
-
+function CheckoutHeader({ navigate }) {
   return (
     <header className="checkout-header">
       <div className="checkout-topline">
         <div className="checkout-header-inner checkout-topline-inner">
-          <div className="checkout-topline-options">
-            <span className="checkout-personal-tab">Personal</span>
-            <span className="checkout-business-tab">Business</span>
-            <button
-              type="button"
-              className="checkout-search-button"
-              aria-label="Search products"
-              onClick={() => navigate("/products")}
-            >
-              <Search size={16} />
-            </button>
-          </div>
-          <span className="checkout-language">
-            🇬🇧 English <ChevronDown size={12} />
-          </span>
+          <span>Personal</span>
         </div>
       </div>
       <div className="checkout-header-inner checkout-mainline">
@@ -214,31 +211,9 @@ function CheckoutHeader({ navigate, itemCount }) {
         >
           E-Shop
         </button>
-        <nav className="checkout-main-nav" aria-label="Shop categories">
-          {categories.map(([label, category]) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() =>
-                navigate(`/products?category=${encodeURIComponent(category)}`)
-              }
-            >
-              {label}
-              <ChevronDown size={11} />
-            </button>
-          ))}
-        </nav>
         <div className="checkout-header-actions">
           <AccountMenu />
-          <button
-            type="button"
-            className="checkout-header-cart"
-            aria-label={`My cart${itemCount ? `, ${itemCount} items` : ""}`}
-            onClick={() => navigate("/cart")}
-          >
-            <ShoppingCart size={18} />
-            {itemCount > 0 && <span>{itemCount}</span>}
-          </button>
+          <CartHeaderButton className="checkout-header-cart" />
         </div>
       </div>
     </header>
@@ -337,7 +312,7 @@ function OrderItems({ items }) {
   );
 }
 
-function CheckoutHelpCard({ success = false }) {
+function CheckoutHelpCard() {
   return (
     <section className="checkout-help-card">
       <span className="checkout-help-icon">
@@ -345,12 +320,10 @@ function CheckoutHelpCard({ success = false }) {
       </span>
       <h2>Need help?</h2>
       <p>
-        {success
-          ? "Our support team is available to help with your order or account questions."
-          : "Our customer care team is here to help with your order."}
+        Our support team is available 24/7 to assist you with your recharge or
+        account queries
       </p>
       <a href="mailto:support@eshop.tn">Contact support</a>
-      <span className="checkout-help-hours">Available every day</span>
     </section>
   );
 }
@@ -414,6 +387,15 @@ export default function CheckoutPage() {
     lastName: "",
     email: "",
     phone: "",
+  });
+  const [personalInfoTouched, setPersonalInfoTouched] = useState({
+    firstName: false,
+    lastName: false,
+    email: false,
+  });
+  const [nameInputWarnings, setNameInputWarnings] = useState({
+    firstName: "",
+    lastName: "",
   });
   const [shippingAddress, setShippingAddress] = useState({
     state: "",
@@ -509,19 +491,27 @@ export default function CheckoutPage() {
     return () => controller.abort();
   }, [appliedCoupon, cart, deliveryMethod]);
 
-  const itemCount = useMemo(
-    () => (cart?.items || []).reduce((total, item) => total + item.quantity, 0),
-    [cart]
-  );
-
   const personalInfoValid = useMemo(
     () =>
-      personalInfo.firstName.trim().length > 0 &&
-      personalInfo.lastName.trim().length > 0 &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personalInfo.email.trim()) &&
+      NAME_PATTERN.test(personalInfo.firstName.trim()) &&
+      NAME_PATTERN.test(personalInfo.lastName.trim()) &&
+      EMAIL_PATTERN.test(personalInfo.email.trim()) &&
       /^\d{8}$/.test(personalInfo.phone),
     [personalInfo]
   );
+  const firstNameError =
+    nameInputWarnings.firstName ||
+    (personalInfoTouched.firstName
+      ? getNameError(personalInfo.firstName, "First name")
+      : "");
+  const lastNameError =
+    nameInputWarnings.lastName ||
+    (personalInfoTouched.lastName
+      ? getNameError(personalInfo.lastName, "Last name")
+      : "");
+  const emailError = personalInfoTouched.email
+    ? getEmailError(personalInfo.email)
+    : "";
 
   const invoiceNeedsOwnAddress =
     deliveryMethod === "pickup" || !invoiceSameAsShipping;
@@ -538,7 +528,23 @@ export default function CheckoutPage() {
       }));
       return;
     }
+    if (name === "firstName" || name === "lastName") {
+      const sanitizedValue = value.replace(INVALID_NAME_CHARACTERS, "");
+      setNameInputWarnings((current) => ({
+        ...current,
+        [name]:
+          sanitizedValue === value
+            ? ""
+            : "Use letters only; numbers and special characters are not allowed.",
+      }));
+      setPersonalInfo((current) => ({ ...current, [name]: sanitizedValue }));
+      return;
+    }
     setPersonalInfo((current) => ({ ...current, [name]: value }));
+  }
+
+  function markPersonalInfoTouched(name) {
+    setPersonalInfoTouched((current) => ({ ...current, [name]: true }));
   }
 
   function applyCoupon() {
@@ -608,6 +614,7 @@ export default function CheckoutPage() {
       }
       setOrder(data.order);
       setCardNumber("");
+      notifyCartUpdated();
     } catch (error) {
       const message = getErrorMessage(error, "Your order could not be completed.");
       if (error.response?.status === 402 || /card/i.test(message)) {
@@ -653,9 +660,17 @@ export default function CheckoutPage() {
               autoComplete="given-name"
               value={personalInfo.firstName}
               onChange={updatePersonalInfo}
+              onBlur={() => markPersonalInfoTouched("firstName")}
+              aria-invalid={Boolean(firstNameError)}
+              aria-describedby={firstNameError ? "checkout-first-name-error" : undefined}
               placeholder="First name"
               required
             />
+            {firstNameError && (
+              <small className="checkout-inline-error" id="checkout-first-name-error" role="alert">
+                {firstNameError}
+              </small>
+            )}
           </label>
           <label className="checkout-field">
             <span>Last name <i>*</i></span>
@@ -664,9 +679,17 @@ export default function CheckoutPage() {
               autoComplete="family-name"
               value={personalInfo.lastName}
               onChange={updatePersonalInfo}
+              onBlur={() => markPersonalInfoTouched("lastName")}
+              aria-invalid={Boolean(lastNameError)}
+              aria-describedby={lastNameError ? "checkout-last-name-error" : undefined}
               placeholder="Last name"
               required
             />
+            {lastNameError && (
+              <small className="checkout-inline-error" id="checkout-last-name-error" role="alert">
+                {lastNameError}
+              </small>
+            )}
           </label>
           <label className="checkout-field checkout-field-wide">
             <span>Email address <i>*</i></span>
@@ -676,14 +699,22 @@ export default function CheckoutPage() {
               autoComplete="email"
               value={personalInfo.email}
               onChange={updatePersonalInfo}
+              onBlur={() => markPersonalInfoTouched("email")}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? "checkout-email-error" : undefined}
               placeholder="name@example.com"
               required
             />
+            {emailError && (
+              <small className="checkout-inline-error" id="checkout-email-error" role="alert">
+                {emailError}
+              </small>
+            )}
           </label>
           <label className="checkout-field checkout-phone-field checkout-field-wide">
             <span>Phone number <i>*</i></span>
             <span className="checkout-phone-input">
-              <span aria-label="Tunisia country code">🇹🇳 +216</span>
+              <span aria-label="Tunisia country code">+216</span>
               <input
                 type="tel"
                 name="phone"
@@ -1035,7 +1066,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="checkout-page">
-      <CheckoutHeader navigate={navigate} itemCount={order ? 0 : itemCount} />
+      <CheckoutHeader navigate={navigate} />
       <main className="checkout-layout">
         <nav className="checkout-breadcrumb" aria-label="Breadcrumb">
           <button type="button" onClick={() => navigate("/dashboard")}>Homepage</button>
@@ -1071,7 +1102,7 @@ export default function CheckoutPage() {
                 <>
                   {renderSuccess()}
                   <aside className="checkout-success-help">
-                    <CheckoutHelpCard success />
+                    <CheckoutHelpCard />
                   </aside>
                 </>
               ) : (

@@ -1,0 +1,22 @@
+.cart-icon-button {
+  position: relative;
+  cursor: pointer;
+}
+
+.cart-icon-count {
+  position: absolute;
+  top: -3px;
+  right: -9px;
+  display: grid;
+  min-width: 16px;
+  height: 16px;
+  place-items: center;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #ed0017;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}

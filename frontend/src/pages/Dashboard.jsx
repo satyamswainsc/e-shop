@@ -11,7 +11,6 @@ import {
   Pause,
   Play,
   Search,
-  ShoppingCart,
   Smartphone,
   Tablet,
   Watch,
@@ -24,6 +23,7 @@ import {
 } from "lucide-react";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
 import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage";
@@ -42,20 +42,20 @@ const categories = [
   { label: "TV & Audio", icon: Tv, image: "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=240&q=80" },
   { label: "Chargers", icon: Cable, image: "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=240&q=80" },
   { label: "Smart Home", icon: Wifi, image: "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=240&q=80" },
-  { label: "Power banks", icon: Cable, image: "https://images.unsplash.com/photo-1609592806596-b43bada9f2f2?auto=format&fit=crop&w=240&q=80" },
+  { label: "Power banks", icon: Cable, image: "https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?auto=format&fit=crop&w=240&q=80" },
 ];
 
 const searchCategories = [
-  { label: "Smartphones", filterValue: "Telephones", terms: ["smartphones", "smartphone", "telephones", "telephone"] },
+  { label: "Smartphones", filterValue: "Smartphones", terms: ["smartphones", "smartphone", "telephones", "telephone"] },
   { label: "Tablets", filterValue: "Tablets", terms: ["tablets", "tablet"] },
   { label: "Accessories", filterValue: "Accessories", terms: ["accessories", "accessory"] },
-  { label: "Wireless devices", filterValue: "Connected Objects", terms: ["wireless devices", "wireless", "connected objects"] },
-  { label: "Internet", filterValue: "Connectivity", terms: ["internet", "connectivity"] },
-  { label: "Gaming", filterValue: "Accessories", terms: ["gaming"] },
-  { label: "TV & Audio", filterValue: "Accessories", terms: ["tv & audio", "tv", "audio"] },
-  { label: "Chargers", filterValue: "Accessories", terms: ["chargers", "charger"] },
-  { label: "Smart Home", filterValue: "Connected Objects", terms: ["smart home"] },
-  { label: "Power banks", filterValue: "Connected Objects", terms: ["power banks", "power bank"] },
+  { label: "Wireless devices", filterValue: "Wireless devices", terms: ["wireless devices", "wireless", "connected objects"] },
+  { label: "Internet", filterValue: "Internet", terms: ["internet", "connectivity"] },
+  { label: "Gaming", filterValue: "Gaming", terms: ["gaming"] },
+  { label: "TV & Audio", filterValue: "TV & Audio", terms: ["tv & audio", "tv", "audio"] },
+  { label: "Chargers", filterValue: "Chargers", terms: ["chargers", "charger"] },
+  { label: "Smart Home", filterValue: "Smart Home", terms: ["smart home"] },
+  { label: "Power banks", filterValue: "Power banks", terms: ["power banks", "power bank"] },
 ];
 
 const heroSlides = [
@@ -163,6 +163,7 @@ function ProductCard({
 function Dashboard() {
   const navigate = useNavigate();
   const searchInputRef = useRef(null);
+  const searchWrapRef = useRef(null);
   const phoneRowRef = useRef(null);
   const bestRowRef = useRef(null);
 
@@ -234,6 +235,20 @@ function Dashboard() {
     motionPreference.addEventListener("change", handleMotionChange);
     return () => motionPreference.removeEventListener("change", handleMotionChange);
   }, []);
+
+  useEffect(() => {
+    if (!searchOpen) return undefined;
+
+    function handleOutsidePointerDown(event) {
+      if (!searchWrapRef.current?.contains(event.target)) {
+        setSearchOpen(false);
+        searchInputRef.current?.blur();
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
+  }, [searchOpen]);
 
   useEffect(() => {
     let active = true;
@@ -404,7 +419,7 @@ function Dashboard() {
     if (alreadyCompared) {
       next = comparison.filter((id) => id !== product.id);
     } else if (comparison.length >= 2) {
-      showToast("You can compare up to two products at a time");
+      showToast("You can compare up to two products at a time", "error");
       return;
     } else {
       next = [...comparison, product.id];
@@ -420,7 +435,7 @@ function Dashboard() {
       );
     } catch (error) {
       console.error("Unable to save comparison list", error);
-      showToast("Unable to update your comparison list");
+      showToast("Unable to update your comparison list", "error");
     }
   }
 
@@ -527,18 +542,7 @@ function Dashboard() {
   }
 
   function selectCategory(category) {
-    const listingCategories = {
-      Smartphones: "Telephones",
-      "Wireless devices": "Connected Objects",
-      Internet: "Connectivity",
-      "Smart Home": "Connected Objects",
-      "Power banks": "Connected Objects",
-      Gaming: "Accessories",
-      "TV & Audio": "Accessories",
-      Chargers: "Accessories",
-    };
-    const selectedCategory = listingCategories[category] || category;
-    navigate(`/products?category=${encodeURIComponent(selectedCategory)}`);
+    navigate(`/products?category=${encodeURIComponent(category)}`);
   }
 
   function shopForFibreBox() {
@@ -577,14 +581,7 @@ function Dashboard() {
               wishlistCount={wishlist.length}
               comparisonCount={comparison.length}
             />
-            <button
-              type="button"
-              className="header-cart"
-              aria-label="My cart"
-              onClick={() => navigate("/cart")}
-            >
-              <ShoppingCart size={18} />
-            </button>
+            <CartHeaderButton className="header-cart" />
           </div>
         </div>
       </header>
@@ -703,7 +700,7 @@ function Dashboard() {
           <section className="category-section" id="categories">
             <div className="section-heading category-heading-row">
               <h2>Shop by product <button type="button" onClick={() => navigate("/products")}>View all</button></h2>
-              <div className="search-wrap">
+              <div className="search-wrap" ref={searchWrapRef}>
                 <form
                   className="catalog-search"
                   onSubmit={(event) => {
@@ -740,14 +737,16 @@ function Dashboard() {
 
                 {searchOpen && (
                   <div className="search-popover">
-                    <button
-                      type="button"
-                      className="close-search"
-                      aria-label="Close search suggestions"
-                      onClick={closeSearch}
-                    >
-                      <X size={15} />
-                    </button>
+                    {!searchText.trim() && recentSearches.length === 0 && (
+                      <button
+                        type="button"
+                        className="close-search"
+                        aria-label="Close search suggestions"
+                        onClick={closeSearch}
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
                     {searchText.trim() ? (
                       suggestions.length > 0 ? (
                         <>

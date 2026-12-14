@@ -47,6 +47,7 @@ async function seedUsers() {
     console.log("Demo users created successfully!");
   } catch (error) {
     console.error(error.message);
+    process.exitCode = 1;
   } finally {
     await mongoose.disconnect();
   }

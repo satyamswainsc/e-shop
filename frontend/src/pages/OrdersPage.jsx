@@ -5,11 +5,11 @@ import {
   ChevronRight,
   PackageOpen,
   ShoppingBag,
-  ShoppingCart,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import AccountMenu from "../components/AccountMenu";
+import CartHeaderButton from "../components/CartHeaderButton";
 import "./OrdersPage.css";
 
 const API = "http://localhost:5000/api";
@@ -46,9 +46,7 @@ function OrdersHeader({ navigate }) {
         </button>
         <div className="orders-header-actions">
           <AccountMenu />
-          <button type="button" aria-label="My cart" onClick={() => navigate("/cart")}>
-            <ShoppingCart size={18} />
-          </button>
+          <CartHeaderButton className="orders-header-cart" />
         </div>
       </div>
     </header>
