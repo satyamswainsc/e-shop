@@ -74,7 +74,8 @@ function validateCheckoutDetails(body) {
     !["Mr", "Mrs"].includes(personal.salutation) ||
     !validateText(personal.firstName, 80) ||
     !validateText(personal.lastName, 80) ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personal.email || "") ||
+    !validateText(personal.email, 254) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personal.email.trim()) ||
     !/^\d{8}$/.test(personal.phone || "")
   ) {
     return "Complete your personal information with a valid email and 8-digit phone number.";

@@ -80,7 +80,7 @@
   font-weight: 600;
 }
 
-.detail-header-actions button:last-child {
+.detail-header-actions .detail-header-cart {
   color: #27313e;
 }
 
@@ -648,19 +648,17 @@
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .detail-header-inner {
     width: calc(100% - 28px);
   }
 
   .detail-header-actions {
-    gap: 12px;
+    gap: 13px;
   }
+}
 
-  .detail-header-actions .account-trigger span {
-    display: none;
-  }
-
+@media (max-width: 420px) {
   .detail-gallery-main {
     min-height: 270px;
   }

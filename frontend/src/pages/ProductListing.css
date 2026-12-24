@@ -75,7 +75,7 @@
   font-weight: 600;
 }
 
-.listing-header-actions button:last-child {
+.listing-header-actions .listing-header-cart {
   color: #27313e;
 }
 

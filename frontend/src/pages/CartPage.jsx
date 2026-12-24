@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
@@ -146,7 +145,12 @@ export default function CartPage() {
       }
       setCart(data);
       notifyCartUpdated(data);
-      setToast({ kind: "success", message: `${product.title} quantity updated.` });
+      setToast({
+        kind: "success",
+        message: `${product.title} quantity updated.`,
+        linkLabel: "Continue to checkout",
+        linkTo: "/checkout",
+      });
     } catch (error) {
       setToast({
         kind: "error",
@@ -171,7 +175,12 @@ export default function CartPage() {
       }
       setCart(data);
       notifyCartUpdated(data);
-      setToast({ kind: "success", message: `${product.title} was removed from your cart.` });
+      setToast({
+        kind: "success",
+        message: `${product.title} was removed from your cart.`,
+        linkLabel: "Continue shopping",
+        linkTo: "/products",
+      });
     } catch (error) {
       setToast({
         kind: "error",
@@ -217,8 +226,6 @@ export default function CartPage() {
             E-Shop
           </button>
           <div className="cart-header-actions">
-            <AccountMenu
-            />
             <CartHeaderButton className="cart-header-cart" current />
           </div>
         </div>
@@ -434,6 +441,8 @@ export default function CartPage() {
         <NotificationToast
           kind={toast.kind}
           message={toast.message}
+          linkLabel={toast.linkLabel}
+          onAction={() => toast.linkTo && navigate(toast.linkTo)}
           onDismiss={() => setToast(null)}
         />
       )}

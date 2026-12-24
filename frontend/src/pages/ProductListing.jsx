@@ -9,7 +9,6 @@ import {
   X,
 } from "lucide-react";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
@@ -18,7 +17,6 @@ import "./ProductListing.css";
 
 const API = "http://localhost:5000/api/products";
 const CUSTOMER_API = "http://localhost:5000/api";
-const PRICE_LIMIT = 5000;
 const categoryOptions = [
   "Accessories",
   "Connected Objects",
@@ -26,13 +24,6 @@ const categoryOptions = [
   "Tablets",
   "Telephones",
 ];
-const categoryProductTypes = {
-  Accessories: ["accessories", "chargers", "gaming", "tv & audio"],
-  "Connected Objects": ["wireless devices", "smart home", "power banks"],
-  Connectivity: ["internet"],
-  Tablets: ["tablets"],
-  Telephones: ["smartphones"],
-};
 const categoryTitles = {
   Accessories: "Accessories",
   "Connected Objects": "Connected Objects",
@@ -53,12 +44,23 @@ function ProductListing() {
   const [searchParams, setSearchParams] = useSearchParams();
   const filterKey = searchParams.toString();
   const query = searchParams.get("q") || "";
+  const collection = searchParams.get("collection") || "";
   const selectedBrands = getValues(searchParams, "brand");
   const selectedCategories = getValues(searchParams, "category");
   const minimum = searchParams.get("minPrice") || "";
   const maximum = searchParams.get("maxPrice") || "";
   const sort = searchParams.get("sort") || "";
   const newArrivalsOnly = searchParams.get("new") === "true";
+  const [priceDrafts, setPriceDrafts] = useState({
+    paramsKey: "",
+    minimum: "",
+    maximum: "",
+  });
+  const priceParamsKey = JSON.stringify([minimum, maximum]);
+  const minimumDraft =
+    priceDrafts.paramsKey === priceParamsKey ? priceDrafts.minimum : minimum;
+  const maximumDraft =
+    priceDrafts.paramsKey === priceParamsKey ? priceDrafts.maximum : maximum;
 
   const [products, setProducts] = useState([]);
   const [catalogProducts, setCatalogProducts] = useState([]);
@@ -73,6 +75,7 @@ function ProductListing() {
   const [compareIds, setCompareIds] = useState(getComparisonIds);
   const [toast, setToast] = useState("");
   const [toastKind, setToastKind] = useState("success");
+  const [toastAction, setToastAction] = useState(null);
   const loadMoreRef = useRef(null);
   const productGridRef = useRef(null);
 
@@ -95,6 +98,7 @@ function ProductListing() {
             "Available brands could not be loaded.";
           setBrandOptionsError(message);
           setToastKind("error");
+          setToastAction(null);
           setToast(message);
         }
       })
@@ -123,6 +127,7 @@ function ProductListing() {
       .catch((requestError) => {
         if (!axios.isCancel(requestError)) {
           setToastKind("error");
+          setToastAction(null);
           setToast(
             requestError.response?.data?.message || "Your wishlist could not be loaded."
           );
@@ -176,6 +181,17 @@ function ProductListing() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const priceLimit = useMemo(
+    () =>
+      catalogProducts.reduce(
+        (highest, product) => Math.max(highest, Number(product.price) || 0),
+        0
+      ),
+    [catalogProducts]
+  );
+  const priceDigits = Math.max(1, String(Math.trunc(priceLimit)).length);
+  const priceFilterReady = !brandOptionsLoading && priceLimit > 0;
+
   useEffect(() => {
     const sentinel = loadMoreRef.current;
     if (!sentinel || loading || visibleCount >= products.length) return undefined;
@@ -190,56 +206,24 @@ function ProductListing() {
     return () => observer.disconnect();
   }, [loading, products.length, visibleCount]);
 
-  const activeCategoryTitle =
-    selectedCategories.length === 1
-      ? categoryTitles[selectedCategories[0]] || selectedCategories[0]
-      : selectedCategories.length > 1
-        ? "Exclusive Devices"
-        : "Exclusive Devices";
+  const activeCollectionTitle = [
+    ...(collection === "best-for-you" ? ["Best for You"] : []),
+    ...(newArrivalsOnly ? ["New Arrivals"] : []),
+  ].join(" · ");
+  const activeCategoryTitle = [
+    activeCollectionTitle,
+    ...(selectedCategories.length === 1
+      ? [categoryTitles[selectedCategories[0]] || selectedCategories[0]]
+      : []),
+  ]
+    .filter(Boolean)
+    .join(" · ") || "All Products";
 
   const brandOptions = useMemo(() => {
-    const relevantCategories = new Set(
-      selectedCategories.flatMap(
-        (category) => categoryProductTypes[category] || [category.toLowerCase()]
-      )
-    );
-    const brands = new Set(
-      catalogProducts
-        .filter((product) => {
-          const price = Number(product.price);
-          if (minimum && price < Number(minimum)) return false;
-          if (maximum && price > Number(maximum)) return false;
-
-          if (query.trim()) return true;
-          if (
-            selectedCategories.length > 0 &&
-            !relevantCategories.has(String(product.category).toLowerCase())
-          ) {
-            return false;
-          }
-          if (
-            newArrivalsOnly &&
-            String(product.badge).toLowerCase() !== "new"
-          ) {
-            return false;
-          }
-          return true;
-        })
-        .map((product) => product.brand)
-        .filter(Boolean)
-    );
-
-    selectedBrands.forEach((brand) => brands.add(brand));
-    return [...brands].sort((first, second) => first.localeCompare(second));
-  }, [
-    catalogProducts,
-    maximum,
-    minimum,
-    newArrivalsOnly,
-    query,
-    selectedBrands,
-    selectedCategories,
-  ]);
+    return [
+      ...new Set(catalogProducts.map((product) => product.brand).filter(Boolean)),
+    ].sort((first, second) => first.localeCompare(second));
+  }, [catalogProducts]);
 
   const visibleProducts = useMemo(
     () => products.slice(0, visibleCount),
@@ -251,12 +235,12 @@ function ProductListing() {
     const searchWasUpdated = Object.prototype.hasOwnProperty.call(updates, "q");
     const applyingSearch =
       searchWasUpdated && Boolean(String(updates.q || "").trim());
-    const applyingFilter = ["brand", "category", "new"].some((key) =>
+    const applyingFilter = ["brand", "category", "new", "collection"].some((key) =>
       Object.prototype.hasOwnProperty.call(updates, key)
     );
 
     if (applyingSearch) {
-      ["brand", "category", "new"].forEach((key) => next.delete(key));
+      ["brand", "category", "new", "collection"].forEach((key) => next.delete(key));
     } else if (applyingFilter) {
       next.delete("q");
     }
@@ -279,36 +263,50 @@ function ProductListing() {
   }
 
   function setPrice(param, value) {
-    const minValue = param === "minPrice" ? value : minimum;
-    const maxValue = param === "maxPrice" ? value : maximum;
-    const nextMin = minValue === "" ? "" : Number(minValue);
-    const nextMax = maxValue === "" ? "" : Number(maxValue);
+    if (!priceFilterReady) return;
 
-    if (
-      nextMin !== "" &&
-      nextMax !== "" &&
-      Number.isFinite(nextMin) &&
-      Number.isFinite(nextMax) &&
-      nextMin > nextMax
-    ) {
-      if (param === "minPrice") {
-        updateParams({ minPrice: String(nextMin), maxPrice: String(nextMin) });
-      } else {
-        updateParams({ minPrice: String(nextMax), maxPrice: String(nextMax) });
-      }
+    const digits = String(value).replace(/\D/g, "").slice(0, priceDigits);
+    if (!digits) {
+      updateParams({ [param]: "" });
       return;
     }
 
-    updateParams({ [param]: value });
+    const nextValue = Math.min(Number(digits), priceLimit);
+    const currentMinimum = Math.min(Number(minimum) || 0, priceLimit);
+    const currentMaximum = maximum
+      ? Math.min(Number(maximum), priceLimit)
+      : priceLimit;
+
+    if (param === "minPrice") {
+      updateParams({
+        minPrice: String(Math.min(nextValue, currentMaximum)),
+      });
+    } else {
+      updateParams({
+        maxPrice: String(Math.max(nextValue, currentMinimum)),
+      });
+    }
+  }
+
+  function updatePriceDraft(param, value) {
+    const digits = value.replace(/\D/g, "").slice(0, priceDigits);
+    const boundedDigits =
+      digits && Number(digits) > priceLimit ? String(priceLimit) : digits;
+    setPriceDrafts({
+      paramsKey: priceParamsKey,
+      minimum: param === "minPrice" ? boundedDigits : minimumDraft,
+      maximum: param === "maxPrice" ? boundedDigits : maximumDraft,
+    });
   }
 
   function resetFilters() {
     setSearchParams(new URLSearchParams(), { replace: true });
   }
 
-  function showToast(message, kind = "success") {
+  function showToast(message, kind = "success", action = null) {
     setToastKind(kind);
     setToast(message);
+    setToastAction(kind === "success" ? action : null);
   }
 
   async function toggleWishlist(product) {
@@ -327,7 +325,10 @@ function ProductListing() {
           }
         );
         setWishlist((current) => current.filter((id) => id !== product.id));
-        showToast(`${product.title} removed from your wishlist`);
+        showToast(`${product.title} removed from your wishlist`, "success", {
+          label: "Browse products",
+          path: "/products",
+        });
       } else {
         await axios.post(
           `${CUSTOMER_API}/wishlist/${encodeURIComponent(product.id)}`,
@@ -339,7 +340,10 @@ function ProductListing() {
           }
         );
         setWishlist((current) => [...new Set([...current, product.id])]);
-        showToast(`${product.title} added to your wishlist`);
+        showToast(`${product.title} added to your wishlist`, "success", {
+          label: "View wishlist",
+          path: "/wishlist",
+        });
       }
     } catch (requestError) {
       showToast(
@@ -407,6 +411,7 @@ function ProductListing() {
 
   const hasFilters =
     Boolean(query) ||
+    Boolean(collection) ||
     selectedBrands.length > 0 ||
     selectedCategories.length > 0 ||
     Boolean(minimum) ||
@@ -427,8 +432,6 @@ function ProductListing() {
             E-Shop
           </button>
           <div className="listing-header-actions">
-            <AccountMenu
-            />
             <CartHeaderButton className="listing-header-cart" />
           </div>
         </div>
@@ -445,7 +448,7 @@ function ProductListing() {
               <span>Search Results</span>
             </>
           ) : (
-            <span>Exclusive Devices</span>
+            <span>{activeCategoryTitle}</span>
           )}
         </div>
 
@@ -500,16 +503,8 @@ function ProductListing() {
                     </button>
                   ))
                 ) : (
-                  <span className="brand-filter-state">No brands match these filters.</span>
+                  <span className="brand-filter-state">No brands available.</span>
                 )}
-                <button
-                  type="button"
-                  className={newArrivalsOnly ? "filter-chip selected" : "filter-chip"}
-                  aria-pressed={newArrivalsOnly}
-                  onClick={() => updateParams({ new: newArrivalsOnly ? "" : "true" })}
-                >
-                  New arrivals
-                </button>
               </div>
             </div>
 
@@ -541,24 +536,34 @@ function ProductListing() {
                 <label>
                   <span>Min</span>
                   <input
-                    type="number"
-                    min="0"
-                    max={maximum || PRICE_LIMIT}
-                    value={minimum}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={priceDigits}
+                    disabled={!priceFilterReady}
+                    value={minimumDraft}
                     placeholder="0"
-                    onChange={(event) => setPrice("minPrice", event.target.value)}
+                    onChange={(event) =>
+                      updatePriceDraft("minPrice", event.target.value)
+                    }
+                    onBlur={(event) => setPrice("minPrice", event.target.value)}
                   />
                 </label>
                 <span className="price-or">OR</span>
                 <label>
                   <span>Max</span>
                   <input
-                    type="number"
-                    min={minimum || 0}
-                    max={PRICE_LIMIT}
-                    value={maximum}
-                    placeholder={PRICE_LIMIT}
-                    onChange={(event) => setPrice("maxPrice", event.target.value)}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={priceDigits}
+                    disabled={!priceFilterReady}
+                    value={maximumDraft}
+                    placeholder={
+                      priceFilterReady ? String(priceLimit) : "Loading"
+                    }
+                    onChange={(event) =>
+                      updatePriceDraft("maxPrice", event.target.value)
+                    }
+                    onBlur={(event) => setPrice("maxPrice", event.target.value)}
                   />
                 </label>
               </div>
@@ -566,25 +571,27 @@ function ProductListing() {
                 <input
                   type="range"
                   min="0"
-                  max={maximum || PRICE_LIMIT}
-                  step="50"
+                  max={priceLimit}
+                  step="1"
                   value={minimum || 0}
                   aria-label="Minimum price"
+                  disabled={!priceFilterReady}
                   onChange={(event) => setPrice("minPrice", event.target.value)}
                 />
                 <input
                   type="range"
-                  min={minimum || 0}
-                  max={PRICE_LIMIT}
-                  step="50"
-                  value={maximum || PRICE_LIMIT}
+                  min="0"
+                  max={priceLimit}
+                  step="1"
+                  value={maximum || priceLimit}
                   aria-label="Maximum price"
+                  disabled={!priceFilterReady}
                   onChange={(event) => setPrice("maxPrice", event.target.value)}
                 />
               </div>
               <div className="range-labels">
                 <span>{Number(minimum || 0).toLocaleString("en-US")} TND</span>
-                <span>{Number(maximum || PRICE_LIMIT).toLocaleString("en-US")} TND</span>
+                <span>{Number(maximum || priceLimit).toLocaleString("en-US")} TND</span>
               </div>
             </div>
 
@@ -602,6 +609,22 @@ function ProductListing() {
                     {category}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div className="filter-block">
+              <h2>Product status</h2>
+              <div className="filter-chips">
+                <button
+                  type="button"
+                  className={newArrivalsOnly ? "filter-chip selected" : "filter-chip"}
+                  aria-pressed={newArrivalsOnly}
+                  onClick={() =>
+                    updateParams({ new: newArrivalsOnly ? "" : "true" })
+                  }
+                >
+                  New arrivals
+                </button>
               </div>
             </div>
           </aside>
@@ -633,6 +656,11 @@ function ProductListing() {
               <div className="applied-filters">
                 <span>Applied filters:</span>
                 {query && <button type="button" onClick={() => updateParams({ q: "" })}>“{query}” <X size={12} /></button>}
+                {collection === "best-for-you" && (
+                  <button type="button" onClick={() => updateParams({ collection: "" })}>
+                    Best for you <X size={12} />
+                  </button>
+                )}
                 {selectedBrands.map((brand) => (
                   <button type="button" key={brand} onClick={() => toggleListParam("brand", brand)}>
                     {brand} <X size={12} />
@@ -646,7 +674,7 @@ function ProductListing() {
                 {newArrivalsOnly && <button type="button" onClick={() => updateParams({ new: "" })}>New arrivals <X size={12} /></button>}
                 {(minimum || maximum) && (
                   <button type="button" onClick={() => updateParams({ minPrice: "", maxPrice: "" })}>
-                    {minimum || 0}–{maximum || PRICE_LIMIT} TND <X size={12} />
+                    {minimum || 0}–{maximum || priceLimit} TND <X size={12} />
                   </button>
                 )}
                 {sort && <button type="button" onClick={() => updateParams({ sort: "" })}>{sort === "price-asc" ? "Low to High" : "High to Low"} <X size={12} /></button>}
@@ -819,6 +847,8 @@ function ProductListing() {
         <NotificationToast
           kind={toastKind}
           message={toast}
+          linkLabel={toastAction?.label}
+          onAction={() => toastAction && navigate(toastAction.path)}
           onDismiss={() => setToast("")}
         />
       )}

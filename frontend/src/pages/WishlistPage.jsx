@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import NotificationToast from "../components/NotificationToast";
 import ShopInfoSections from "../components/ShopInfoSections";
@@ -39,6 +38,17 @@ function getErrorMessage(error, fallback) {
   return error.response?.data?.message || error.message || fallback;
 }
 
+function getCartProductIds(data) {
+  if (
+    !Array.isArray(data?.items) ||
+    data.items.some((item) => !item || typeof item.id !== "string")
+  ) {
+    throw new Error("The cart service returned an invalid response.");
+  }
+
+  return data.items.map((item) => item.id);
+}
+
 export default function WishlistPage() {
   const navigate = useNavigate();
   const [wishlistItems, setWishlistItems] = useState([]);
@@ -49,6 +59,9 @@ export default function WishlistPage() {
   const [recommendationsError, setRecommendationsError] = useState("");
   const [busyItemId, setBusyItemId] = useState("");
   const [addedToCartIds, setAddedToCartIds] = useState([]);
+  const [cartStatusLoading, setCartStatusLoading] = useState(true);
+  const [cartStatusError, setCartStatusError] = useState("");
+  const [cartRetryCount, setCartRetryCount] = useState(0);
   const [toast, setToast] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
 
@@ -76,6 +89,29 @@ export default function WishlistPage() {
 
     return () => controller.abort();
   }, [retryCount]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    axios
+      .get(`${API}/cart`, authConfig(controller.signal))
+      .then(({ data }) => {
+        setAddedToCartIds(getCartProductIds(data));
+        setCartStatusError("");
+      })
+      .catch((requestError) => {
+        if (!axios.isCancel(requestError)) {
+          setCartStatusError(
+            getErrorMessage(requestError, "Your cart status could not be checked.")
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCartStatusLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [cartRetryCount]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -121,6 +157,12 @@ export default function WishlistPage() {
     setRetryCount((count) => count + 1);
   }
 
+  function retryCartStatus() {
+    setCartStatusLoading(true);
+    setCartStatusError("");
+    setCartRetryCount((count) => count + 1);
+  }
+
   async function removeFromWishlist(product) {
     if (busyItemId) return;
     setBusyItemId(product.id);
@@ -134,6 +176,8 @@ export default function WishlistPage() {
       setToast({
         kind: "success",
         message: `${product.title} was removed from your wishlist.`,
+        linkLabel: "Browse products",
+        linkTo: "/products",
       });
     } catch (requestError) {
       setToast({
@@ -149,7 +193,14 @@ export default function WishlistPage() {
   }
 
   async function addToCart(product) {
-    if (busyItemId || addedToCartIds.includes(product.id)) return;
+    if (
+      busyItemId ||
+      cartStatusLoading ||
+      cartStatusError ||
+      addedToCartIds.includes(product.id)
+    ) {
+      return;
+    }
     setBusyItemId(product.id);
 
     try {
@@ -158,11 +209,18 @@ export default function WishlistPage() {
         {},
         authConfig()
       );
+      const cartProductIds = getCartProductIds(data);
+      if (!cartProductIds.includes(product.id)) {
+        throw new Error("The cart response did not include the added product.");
+      }
+
       notifyCartUpdated(data);
-      setAddedToCartIds((ids) => [...ids, product.id]);
+      setAddedToCartIds(cartProductIds);
       setToast({
         kind: "success",
         message: `${product.title} added to cart.`,
+        linkLabel: "View cart",
+        linkTo: "/cart",
       });
     } catch (requestError) {
       setToast({
@@ -199,8 +257,6 @@ export default function WishlistPage() {
             E-Shop
           </button>
           <div className="wishlist-header-actions">
-            <AccountMenu
-            />
             <CartHeaderButton className="wishlist-header-cart" />
           </div>
         </div>
@@ -212,6 +268,13 @@ export default function WishlistPage() {
           <ChevronRight size={13} aria-hidden="true" />
           <span>My Wishlist</span>
         </nav>
+
+        {cartStatusError && (
+          <div className="wishlist-cart-status-error" role="alert">
+            <span>Cart status could not be checked. {cartStatusError}</span>
+            <button type="button" onClick={retryCartStatus}>Retry</button>
+          </div>
+        )}
 
         {loading ? (
           <div className="wishlist-state" role="status">Loading your wishlist…</div>
@@ -294,10 +357,24 @@ export default function WishlistPage() {
                       <button
                         type="button"
                         className={`wishlist-add-cart${addedToCart ? " added" : ""}`}
-                        disabled={Boolean(busyItemId) || addedToCart}
-                        onClick={() => addToCart(product)}
+                        disabled={
+                          Boolean(busyItemId) || cartStatusLoading || addedToCart
+                        }
+                        onClick={() =>
+                          cartStatusError
+                            ? retryCartStatus()
+                            : addToCart(product)
+                        }
                       >
-                        {addedToCart ? "Added to cart" : busy ? "Adding…" : "Add to cart"}
+                        {addedToCart
+                          ? "Added to cart"
+                          : busy
+                            ? "Adding…"
+                            : cartStatusLoading
+                              ? "Checking cart…"
+                              : cartStatusError
+                                ? "Retry cart check"
+                                : "Add to cart"}
                       </button>
                     </article>
                   );
@@ -363,6 +440,8 @@ export default function WishlistPage() {
         <NotificationToast
           kind={toast.kind}
           message={toast.message}
+          linkLabel={toast.linkLabel}
+          onAction={() => toast.linkTo && navigate(toast.linkTo)}
           onDismiss={() => setToast(null)}
         />
       )}

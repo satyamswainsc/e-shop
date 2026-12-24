@@ -39,6 +39,11 @@ const productSchema = new mongoose.Schema(
       min: 0,
       max: 5,
     },
+    bestForYou: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     badge: {
       type: String,
       default: "",

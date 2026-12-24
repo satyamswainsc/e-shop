@@ -11,6 +11,35 @@ const categoryGroups = {
   accessories: ["accessories", "chargers", "gaming", "tv & audio"],
 };
 
+router.get("/categories", async (req, res) => {
+  try {
+    const products = await Product.find({
+      category: { $type: "string", $ne: "" },
+    })
+      .select("category image")
+      .sort({ _id: 1 })
+      .lean()
+      .exec();
+    const categories = new Map();
+
+    products.forEach(({ category, image }) => {
+      const label = category.trim();
+      if (label && !categories.has(label)) {
+        categories.set(label, {
+          label,
+          filterValue: label,
+          image: image || "",
+        });
+      }
+    });
+
+    return res.json([...categories.values()]);
+  } catch (error) {
+    console.error("Product categories query failed:", error);
+    return res.status(500).json({ message: "Categories could not be loaded." });
+  }
+});
+
 function splitFilter(value) {
   return typeof value === "string"
     ? value
@@ -35,6 +64,8 @@ function parsePrice(value) {
 router.get("/", async (req, res) => {
   const { brand, category, maxPrice, minPrice, new: newArrivals, q, sort } =
     req.query;
+  const collection =
+    req.query.collection === undefined ? "" : req.query.collection;
   const query = typeof q === "string" ? q.trim() : "";
   const brands = splitFilter(brand);
   const requestedCategories = splitFilter(category).map((value) =>
@@ -48,6 +79,8 @@ router.get("/", async (req, res) => {
     Number.isNaN(minimum) ||
     Number.isNaN(maximum) ||
     (minimum !== null && maximum !== null && minimum > maximum) ||
+    typeof collection !== "string" ||
+    !["", "best-for-you"].includes(collection) ||
     !["", "price-asc", "price-desc"].includes(sortOrder) ||
     (newArrivals !== undefined &&
       (typeof newArrivals !== "string" ||
@@ -88,6 +121,10 @@ router.get("/", async (req, res) => {
     ];
   }
 
+  if (collection === "best-for-you") {
+    filter.bestForYou = true;
+  }
+
   if (minimum !== null || maximum !== null) {
     filter.price = {};
     if (minimum !== null) filter.price.$gte = minimum;
@@ -105,6 +142,9 @@ router.get("/", async (req, res) => {
 
     if (sortOrder === "price-asc") productsQuery.sort({ price: 1 });
     if (sortOrder === "price-desc") productsQuery.sort({ price: -1 });
+    if (!sortOrder && collection === "best-for-you") {
+      productsQuery.sort({ rating: -1, id: 1 });
+    }
 
     const products = await productsQuery.lean().exec();
     return res.json(products);

@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Image as ImageIcon } from "lucide-react";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
@@ -48,7 +47,7 @@ function ComparisonPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -98,7 +97,7 @@ function ComparisonPage() {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = window.setTimeout(() => setToast(""), 3500);
+    const timer = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -120,10 +119,18 @@ function ComparisonPage() {
     try {
       saveComparisonIds(nextIds);
       setComparisonIds(nextIds);
-      setToast(`${product.title} removed from comparison`);
+      setToast({
+        kind: "success",
+        message: `${product.title} removed from comparison.`,
+        linkLabel: "Browse products",
+        linkTo: "/products",
+      });
     } catch (storageError) {
       console.error("Unable to update comparison list", storageError);
-      setToast("Unable to update your comparison list");
+      setToast({
+        kind: "error",
+        message: "Unable to update your comparison list.",
+      });
     }
   }
 
@@ -154,7 +161,6 @@ function ComparisonPage() {
             E-Shop
           </button>
           <div className="comparison-header-actions">
-            <AccountMenu />
             <CartHeaderButton className="comparison-header-cart" />
           </div>
         </div>
@@ -293,7 +299,13 @@ function ComparisonPage() {
       </footer>
 
       {toast && (
-        <NotificationToast message={toast} onDismiss={() => setToast("")} />
+        <NotificationToast
+          kind={toast.kind}
+          message={toast.message}
+          linkLabel={toast.linkLabel}
+          onAction={() => toast.linkTo && navigate(toast.linkTo)}
+          onDismiss={() => setToast(null)}
+        />
       )}
     </div>
   );

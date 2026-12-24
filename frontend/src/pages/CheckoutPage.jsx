@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import {
   ChevronDown,
@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import { notifyCartUpdated } from "../utils/cartEvents";
 import "./CheckoutPage.css";
@@ -74,6 +73,7 @@ function getErrorMessage(error, fallback) {
 function getNameError(value, label) {
   const name = value.trim();
   if (!name) return `${label} is required.`;
+  if (name.length > 80) return `${label} must be 80 characters or fewer.`;
   return NAME_PATTERN.test(name)
     ? ""
     : "Use letters only; spaces, hyphens, and apostrophes are allowed.";
@@ -82,6 +82,7 @@ function getNameError(value, label) {
 function getEmailError(value) {
   const email = value.trim();
   if (!email) return "Email address is required.";
+  if (email.length > 254) return "Email address must be 254 characters or fewer.";
   return EMAIL_PATTERN.test(email) ? "" : "Enter a valid email address.";
 }
 
@@ -129,6 +130,7 @@ function CheckoutAddressFields({
               id={`${idPrefix}-first-name`}
               name="firstName"
               autoComplete="given-name"
+              maxLength={80}
               value={value.firstName}
               onChange={updateField}
               required
@@ -140,6 +142,7 @@ function CheckoutAddressFields({
               id={`${idPrefix}-last-name`}
               name="lastName"
               autoComplete="family-name"
+              maxLength={80}
               value={value.lastName}
               onChange={updateField}
               required
@@ -170,6 +173,7 @@ function CheckoutAddressFields({
           id={`${idPrefix}-street`}
           name="street"
           rows="2"
+          maxLength={200}
           autoComplete="street-address"
           value={value.street}
           onChange={updateField}
@@ -212,7 +216,6 @@ function CheckoutHeader({ navigate }) {
           E-Shop
         </button>
         <div className="checkout-header-actions">
-          <AccountMenu />
           <CartHeaderButton className="checkout-header-cart" />
         </div>
       </div>
@@ -412,10 +415,12 @@ export default function CheckoutPage() {
   const [invoiceSameAsShipping, setInvoiceSameAsShipping] = useState(true);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
+  const lastValidCoupon = useRef("");
   const [quote, setQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(true);
   const [quoteError, setQuoteError] = useState("");
   const [couponNotice, setCouponNotice] = useState("");
+  const [couponError, setCouponError] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [cardError, setCardError] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
@@ -468,6 +473,7 @@ export default function CheckoutPage() {
           throw new Error("The checkout service returned invalid totals.");
         }
         setQuote(data);
+        lastValidCoupon.current = data.couponCode || "";
         setQuoteError("");
         setCouponNotice(
           data.couponCode
@@ -479,8 +485,21 @@ export default function CheckoutPage() {
       })
       .catch((error) => {
         if (!axios.isCancel(error)) {
-          setQuote(null);
-          setQuoteError(getErrorMessage(error, "Order totals could not be calculated."));
+          const message = getErrorMessage(
+            error,
+            "Order totals could not be calculated."
+          );
+          if (
+            appliedCoupon &&
+            error.response?.status === 400 &&
+            /promo code is not valid/i.test(message)
+          ) {
+            setCouponError(message);
+            lastValidCoupon.current = "";
+            setAppliedCoupon("");
+          } else {
+            setQuoteError(message);
+          }
           setCouponNotice("");
         }
       })
@@ -494,7 +513,10 @@ export default function CheckoutPage() {
   const personalInfoValid = useMemo(
     () =>
       NAME_PATTERN.test(personalInfo.firstName.trim()) &&
+      personalInfo.firstName.trim().length <= 80 &&
       NAME_PATTERN.test(personalInfo.lastName.trim()) &&
+      personalInfo.lastName.trim().length <= 80 &&
+      personalInfo.email.trim().length <= 254 &&
       EMAIL_PATTERN.test(personalInfo.email.trim()) &&
       /^\d{8}$/.test(personalInfo.phone),
     [personalInfo]
@@ -529,18 +551,24 @@ export default function CheckoutPage() {
       return;
     }
     if (name === "firstName" || name === "lastName") {
-      const sanitizedValue = value.replace(INVALID_NAME_CHARACTERS, "");
+      const allowedCharactersValue = value.replace(INVALID_NAME_CHARACTERS, "");
+      const sanitizedValue = allowedCharactersValue.slice(0, 80);
       setNameInputWarnings((current) => ({
         ...current,
         [name]:
-          sanitizedValue === value
-            ? ""
-            : "Use letters only; numbers and special characters are not allowed.",
+          allowedCharactersValue !== value
+            ? "Use letters only; numbers and special characters are not allowed."
+            : value.length > 80
+              ? "Names must be 80 characters or fewer."
+              : "",
       }));
       setPersonalInfo((current) => ({ ...current, [name]: sanitizedValue }));
       return;
     }
-    setPersonalInfo((current) => ({ ...current, [name]: value }));
+    setPersonalInfo((current) => ({
+      ...current,
+      [name]: name === "email" ? value.slice(0, 254) : value,
+    }));
   }
 
   function markPersonalInfoTouched(name) {
@@ -552,6 +580,7 @@ export default function CheckoutPage() {
     if (nextCoupon === appliedCoupon) return;
     setQuoteLoading(true);
     setQuoteError("");
+    setCouponError("");
     setCouponNotice("");
     setAppliedCoupon(nextCoupon);
   }
@@ -658,6 +687,7 @@ export default function CheckoutPage() {
             <input
               name="firstName"
               autoComplete="given-name"
+              maxLength={80}
               value={personalInfo.firstName}
               onChange={updatePersonalInfo}
               onBlur={() => markPersonalInfoTouched("firstName")}
@@ -677,6 +707,7 @@ export default function CheckoutPage() {
             <input
               name="lastName"
               autoComplete="family-name"
+              maxLength={80}
               value={personalInfo.lastName}
               onChange={updatePersonalInfo}
               onBlur={() => markPersonalInfoTouched("lastName")}
@@ -697,6 +728,7 @@ export default function CheckoutPage() {
               type="email"
               name="email"
               autoComplete="email"
+              maxLength={254}
               value={personalInfo.email}
               onChange={updatePersonalInfo}
               onBlur={() => markPersonalInfoTouched("email")}
@@ -871,7 +903,7 @@ export default function CheckoutPage() {
           </details>
           <details className="checkout-review-section checkout-review-details" open>
             <summary className="checkout-review-summary">
-              <h2>{deliveryMethod === "ship" ? "Delivery" : "Pick up"}</h2>
+              <h2>{deliveryMethod === "ship" ? "Delivery address" : "Pick up"}</h2>
               <span className="checkout-review-status">
                 {deliveryMethod === "ship" ? "Ship" : "Free"}
               </span>
@@ -886,11 +918,6 @@ export default function CheckoutPage() {
                       {shippingAddress.street}
                     </p>
                     <p>{shippingAddress.state}, Tunisia, {shippingAddress.postalCode}</p>
-                    {!invoiceSameAsShipping && (
-                      <p>
-                        Invoice: {invoice.street}, {invoice.state} {invoice.postalCode}
-                      </p>
-                    )}
                   </div>
                   <button type="button" onClick={() => setStep(2)}>Edit</button>
                 </div>
@@ -914,6 +941,25 @@ export default function CheckoutPage() {
               )}
             </div>
           </details>
+          {invoiceNeedsOwnAddress && (
+            <details className="checkout-review-section checkout-review-details">
+              <summary className="checkout-review-summary">
+                <h2>Invoice address</h2>
+                <ChevronDown size={15} aria-hidden="true" />
+              </summary>
+              <div className="checkout-review-content">
+                <div className="checkout-review-address">
+                  <div>
+                    <p>
+                      {invoice.firstName} {invoice.lastName}, {invoice.street}
+                    </p>
+                    <p>{invoice.state}, Tunisia, {invoice.postalCode}</p>
+                  </div>
+                  <button type="button" onClick={() => setStep(2)}>Edit</button>
+                </div>
+              </div>
+            </details>
+          )}
         </div>
 
         <section className="checkout-payment-section">
@@ -974,11 +1020,19 @@ export default function CheckoutPage() {
                 <input
                   id="checkout-coupon"
                   value={couponInput}
-                  onChange={(event) => setCouponInput(event.target.value)}
+                  onChange={(event) => {
+                    setCouponInput(event.target.value);
+                    setCouponError("");
+                  }}
                   placeholder="Enter promo code"
                 />
                 <button type="button" disabled={quoteLoading} onClick={applyCoupon}>Apply</button>
               </div>
+              {couponError && (
+                <small className="checkout-inline-error" role="alert">
+                  {couponError}
+                </small>
+              )}
               {couponNotice && <small className="checkout-coupon-success">{couponNotice}</small>}
             </div>
             {quoteError && <p className="checkout-inline-error" role="alert">{quoteError}</p>}

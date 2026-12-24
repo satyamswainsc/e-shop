@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
@@ -209,7 +208,12 @@ function ProductDetail({ productId }) {
           authConfig()
         );
         setIsWishlisted(false);
-        setToast({ kind: "success", message: "The product was removed from your wishlist." });
+        setToast({
+          kind: "success",
+          message: "The product was removed from your wishlist.",
+          linkLabel: "View wishlist",
+          linkTo: "/wishlist",
+        });
       } else {
         const { data } = await axios.post(
           `${CUSTOMER_API}/wishlist/${encodeURIComponent(product.id)}`,
@@ -222,6 +226,8 @@ function ProductDetail({ productId }) {
           message: data.alreadySaved
             ? "The product is already in your wishlist."
             : "The product was added to your wishlist.",
+          linkLabel: "View wishlist",
+          linkTo: "/wishlist",
         });
       }
     } catch (requestError) {
@@ -244,7 +250,12 @@ function ProductDetail({ productId }) {
       const item = data.items.find((entry) => entry.id === product.id);
       setCartQuantity(item?.quantity || cartQuantity + 1);
       notifyCartUpdated(data);
-      setToast({ kind: "success", message: "Item successfully added to cart." });
+      setToast({
+        kind: "success",
+        message: "Item successfully added to cart.",
+        linkLabel: "View cart",
+        linkTo: "/cart",
+      });
     } catch (requestError) {
       showActionError(requestError, "The product could not be added to your cart.");
     } finally {
@@ -275,8 +286,9 @@ function ProductDetail({ productId }) {
         kind: "success",
         message: alreadyCompared
           ? "The product was removed from your comparison list."
-          : "The product was added to",
-        linkLabel: alreadyCompared ? "" : "your comparison list",
+          : "The product was added successfully.",
+        linkLabel: "View comparison",
+        linkTo: "/compare",
       });
     } catch (storageError) {
       console.error("Unable to update comparison list", storageError);
@@ -322,8 +334,6 @@ function ProductDetail({ productId }) {
             E-Shop
           </button>
           <div className="detail-header-actions">
-            <AccountMenu
-            />
             <CartHeaderButton className="detail-header-cart" />
           </div>
         </div>
@@ -570,7 +580,7 @@ function ProductDetail({ productId }) {
           kind={toast.kind}
           message={toast.message}
           linkLabel={toast.linkLabel}
-          onAction={() => navigate("/compare")}
+          onAction={() => toast.linkTo && navigate(toast.linkTo)}
           onDismiss={() => setToast(null)}
         />
       )}

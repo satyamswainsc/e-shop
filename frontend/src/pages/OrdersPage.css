@@ -68,7 +68,7 @@
   gap: 18px;
 }
 
-.orders-header-actions > button {
+.orders-header-actions button {
   display: inline-flex;
   align-items: center;
   padding: 6px 0;
@@ -331,10 +331,6 @@
 }
 
 @media (max-width: 560px) {
-  .orders-header-inner {
-    width: calc(100% - 28px);
-  }
-
   .orders-layout {
     width: calc(100% - 24px);
   }
@@ -375,5 +371,15 @@
 
   .orders-item > b {
     grid-column: 2;
+  }
+}
+
+@media (max-width: 480px) {
+  .orders-header-inner {
+    width: calc(100% - 28px);
+  }
+
+  .orders-header-actions {
+    gap: 13px;
   }
 }

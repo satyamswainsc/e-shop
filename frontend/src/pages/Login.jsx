@@ -218,14 +218,16 @@ export default function Login() {
         <section className="login-panel">
 
           <header className="login-header">
-            <button
-              type="button"
-              className="home-link"
-              onClick={goBack}
-            >
-              <ArrowLeft size={17} strokeWidth={1.8} />
-              <span>Home page</span>
-            </button>
+            {step !== "phone" && (
+              <button
+                type="button"
+                className="home-link"
+                onClick={goBack}
+              >
+                <ArrowLeft size={17} strokeWidth={1.8} />
+                <span>Back</span>
+              </button>
+            )}
           </header>
 
           <main className="login-main">
@@ -461,18 +463,33 @@ export default function Login() {
                   </button>
 
                   {method === "otp" ? (
-                    <p className="resend-row">
-                      Didn&apos;t receive a code?{" "}
+                    <>
+                      <p className="resend-row">
+                        Didn&apos;t receive a code?{" "}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError("");
+                            setResendMessage(OTP_DEMO_MESSAGE);
+                          }}
+                        >
+                          Resend link
+                        </button>
+                      </p>
                       <button
                         type="button"
+                        className="change-method"
                         onClick={() => {
+                          setStep("method");
+                          setOtp("");
+                          setPassword("");
                           setError("");
-                          setResendMessage(OTP_DEMO_MESSAGE);
+                          setResendMessage("");
                         }}
                       >
-                        Resend link
+                        Choose another login method
                       </button>
-                    </p>
+                    </>
                   ) : (
                     <button
                       type="button"

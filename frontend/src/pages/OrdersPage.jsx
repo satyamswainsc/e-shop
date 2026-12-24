@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import "./OrdersPage.css";
 
@@ -45,7 +44,6 @@ function OrdersHeader({ navigate }) {
           E-Shop
         </button>
         <div className="orders-header-actions">
-          <AccountMenu />
           <CartHeaderButton className="orders-header-cart" />
         </div>
       </div>

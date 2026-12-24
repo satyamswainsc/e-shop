@@ -1,12 +1,70 @@
-.cart-icon-button {
+.cart-menu-wrap {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 20;
+  color: inherit;
+}
+
+.cart-menu-wrap::after {
+  position: absolute;
+  top: 100%;
+  right: -8px;
+  left: -8px;
+  height: 10px;
+  content: "";
+}
+
+.cart-menu-open {
+  z-index: 50;
+}
+
+.cart-menu-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cart-menu-wrap .cart-icon-button,
+.cart-menu-wrap .cart-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.cart-menu-wrap .cart-icon-button {
+  position: relative;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.cart-menu-wrap .cart-menu-toggle {
+  padding: 5px 2px;
+}
+
+.cart-menu-wrap .cart-icon-button:focus-visible,
+.cart-menu-wrap .cart-menu-toggle:focus-visible,
+.cart-menu-wrap .cart-dropdown button:focus-visible {
+  outline: 2px solid #ed0017;
+  outline-offset: 2px;
+}
+
+.cart-icon-wrap {
+  position: relative;
+  display: inline-flex;
 }
 
 .cart-icon-count {
   position: absolute;
-  top: -3px;
-  right: -9px;
+  top: -4px;
+  right: -8px;
   display: grid;
   min-width: 16px;
   height: 16px;
@@ -19,4 +77,54 @@
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
+}
+
+.cart-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 52;
+  width: 184px;
+  padding: 6px 0;
+  border: 1px solid #e6e9ed;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(20, 33, 48, 0.15);
+}
+
+.cart-menu-wrap .cart-dropdown button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 13px;
+  border: 0;
+  background: #fff;
+  color: #303947;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cart-menu-wrap .cart-dropdown button:hover {
+  background: #fff5f6;
+  color: #ed0017;
+}
+
+.cart-menu-wrap .cart-dropdown .cart-menu-logout {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  border-top: 1px solid #edf0f3;
+  color: #303947;
+}
+
+.cart-menu-count {
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 10px;
+  background: #fff0f2;
+  color: #ed0017;
+  text-align: center;
 }

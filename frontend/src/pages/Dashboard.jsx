@@ -9,20 +9,12 @@ import {
   History as HistoryIcon,
   Heart,
   Pause,
+  Package,
   Play,
   Search,
-  Smartphone,
-  Tablet,
-  Watch,
-  Headphones,
-  Wifi,
-  Gamepad2,
-  Tv,
-  Cable,
   X,
 } from "lucide-react";
 
-import AccountMenu from "../components/AccountMenu";
 import CartHeaderButton from "../components/CartHeaderButton";
 import ShopInfoSections from "../components/ShopInfoSections";
 import NotificationToast from "../components/NotificationToast";
@@ -30,33 +22,8 @@ import { getComparisonIds, saveComparisonIds } from "../utils/comparisonStorage"
 import "./Dashboard.css";
 
 const API = "http://localhost:5000/api/products";
+const CATEGORIES_API = `${API}/categories`;
 const CUSTOMER_API = "http://localhost:5000/api";
-
-const categories = [
-  { label: "Smartphones", icon: Smartphone, image: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?auto=format&fit=crop&w=240&q=80" },
-  { label: "Tablets", icon: Tablet, image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=240&q=80" },
-  { label: "Accessories", icon: Headphones, image: "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?auto=format&fit=crop&w=240&q=80" },
-  { label: "Wireless devices", icon: Watch, image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=240&q=80" },
-  { label: "Internet", icon: Wifi, image: "https://images.unsplash.com/photo-1606904825846-647eb07f5be2?auto=format&fit=crop&w=240&q=80" },
-  { label: "Gaming", icon: Gamepad2, image: "https://images.unsplash.com/photo-1592840496694-26d035b52b48?auto=format&fit=crop&w=240&q=80" },
-  { label: "TV & Audio", icon: Tv, image: "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?auto=format&fit=crop&w=240&q=80" },
-  { label: "Chargers", icon: Cable, image: "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?auto=format&fit=crop&w=240&q=80" },
-  { label: "Smart Home", icon: Wifi, image: "https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=240&q=80" },
-  { label: "Power banks", icon: Cable, image: "https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?auto=format&fit=crop&w=240&q=80" },
-];
-
-const searchCategories = [
-  { label: "Smartphones", filterValue: "Smartphones", terms: ["smartphones", "smartphone", "telephones", "telephone"] },
-  { label: "Tablets", filterValue: "Tablets", terms: ["tablets", "tablet"] },
-  { label: "Accessories", filterValue: "Accessories", terms: ["accessories", "accessory"] },
-  { label: "Wireless devices", filterValue: "Wireless devices", terms: ["wireless devices", "wireless", "connected objects"] },
-  { label: "Internet", filterValue: "Internet", terms: ["internet", "connectivity"] },
-  { label: "Gaming", filterValue: "Gaming", terms: ["gaming"] },
-  { label: "TV & Audio", filterValue: "TV & Audio", terms: ["tv & audio", "tv", "audio"] },
-  { label: "Chargers", filterValue: "Chargers", terms: ["chargers", "charger"] },
-  { label: "Smart Home", filterValue: "Smart Home", terms: ["smart home"] },
-  { label: "Power banks", filterValue: "Power banks", terms: ["power banks", "power bank"] },
-];
 
 const heroSlides = [
   {
@@ -170,6 +137,9 @@ function Dashboard() {
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState("");
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
   const [activeSlide, setActiveSlide] = useState(0);
   const [previousSlide, setPreviousSlide] = useState(null);
   const [isAutoplayPaused, setIsAutoplayPaused] = useState(false);
@@ -189,10 +159,12 @@ function Dashboard() {
   const [comparison, setComparison] = useState(getComparisonIds);
   const [toast, setToast] = useState("");
   const [toastKind, setToastKind] = useState("success");
+  const [toastAction, setToastAction] = useState(null);
 
-  const showToast = useCallback((message, kind = "success") => {
+  const showToast = useCallback((message, kind = "success", action = null) => {
     setToast(message);
     setToastKind(kind);
+    setToastAction(kind === "success" ? action : null);
   }, []);
 
   const changeSlide = useCallback((nextSlide) => {
@@ -212,7 +184,7 @@ function Dashboard() {
     if (!shouldAutoplay) return undefined;
     const timer = window.setTimeout(
       () => changeSlide((activeSlide + 1) % heroSlides.length),
-      6500
+      4000
     );
     return () => window.clearTimeout(timer);
   }, [activeSlide, changeSlide, shouldAutoplay]);
@@ -281,6 +253,48 @@ function Dashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
+
+    axios
+      .get(CATEGORIES_API, { signal: controller.signal })
+      .then(({ data }) => {
+        if (
+          !Array.isArray(data) ||
+          data.some(
+            (category) =>
+              !category ||
+              typeof category.label !== "string" ||
+              typeof category.filterValue !== "string" ||
+              typeof category.image !== "string"
+          )
+        ) {
+          throw new Error("The category service returned an invalid response.");
+        }
+        setCategories(data);
+        setCategoriesError("");
+      })
+      .catch((error) => {
+        if (!axios.isCancel(error)) {
+          console.warn(
+            "Categories endpoint unavailable; using the product catalog as fallback.",
+            error
+          );
+          setCategories([]);
+          setCategoriesError(
+            error.response?.data?.message ||
+              error.message ||
+              "Categories could not be loaded."
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCategoriesLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
     axios
       .get(`${CUSTOMER_API}/wishlist`, {
         headers: {
@@ -322,8 +336,33 @@ function Dashboard() {
     [brandFilter, products]
   );
 
+  const catalogCategories = useMemo(() => {
+    const categoriesByLabel = new Map();
+
+    products.forEach((product) => {
+      const label =
+        typeof product.category === "string" ? product.category.trim() : "";
+      if (label && !categoriesByLabel.has(label)) {
+        categoriesByLabel.set(label, {
+          label,
+          filterValue: label,
+          image: typeof product.image === "string" ? product.image : "",
+        });
+      }
+    });
+
+    return [...categoriesByLabel.values()];
+  }, [products]);
+  const displayedCategories =
+    categories.length > 0 ? categories : catalogCategories;
+
   const bestProducts = products
-    .filter((product) => bestBrandFilter === "All" || product.brand === bestBrandFilter)
+    .filter(
+      (product) =>
+        product.bestForYou === true &&
+        (bestBrandFilter === "All" || product.brand === bestBrandFilter)
+    )
+    .sort((first, second) => (Number(second.rating) || 0) - (Number(first.rating) || 0))
     .slice(0, 8);
   const availableBrands = useMemo(
     () => [...new Set(products.map((product) => product.brand).filter(Boolean))],
@@ -336,12 +375,8 @@ function Dashboard() {
     const matchingBrands = availableBrands
       .filter((brand) => brand.toLowerCase().includes(search))
       .map((label) => ({ type: "brand", label }));
-    const matchingCategories = searchCategories
-      .filter((category) =>
-        [category.label, ...category.terms].some((term) =>
-          term.toLowerCase().includes(search)
-        )
-      )
+    const matchingCategories = displayedCategories
+      .filter((category) => category.label.toLowerCase().includes(search))
       .map((category) => ({
         type: "category",
         label: category.label,
@@ -356,7 +391,7 @@ function Dashboard() {
       }));
 
     return [...matchingBrands, ...matchingCategories, ...matchingProducts].slice(0, 8);
-  }, [availableBrands, products, searchText]);
+  }, [availableBrands, displayedCategories, products, searchText]);
 
   function scrollToSection(id) {
     document.getElementById(id)?.scrollIntoView({
@@ -370,6 +405,12 @@ function Dashboard() {
       left: direction * Math.max(ref.current.clientWidth * 0.8, 280),
       behavior: "smooth",
     });
+  }
+
+  function viewBestForYou() {
+    const params = new URLSearchParams({ collection: "best-for-you" });
+    if (bestBrandFilter !== "All") params.set("brand", bestBrandFilter);
+    navigate(`/products?${params.toString()}`);
   }
 
   async function toggleWishlist(product) {
@@ -388,7 +429,10 @@ function Dashboard() {
           }
         );
         setWishlist((current) => current.filter((id) => id !== product.id));
-        showToast(`${product.title} removed from your wishlist`);
+        showToast(`${product.title} removed from your wishlist`, "success", {
+          label: "Browse products",
+          path: "/products",
+        });
       } else {
         await axios.post(
           `${CUSTOMER_API}/wishlist/${encodeURIComponent(product.id)}`,
@@ -400,7 +444,10 @@ function Dashboard() {
           }
         );
         setWishlist((current) => [...new Set([...current, product.id])]);
-        showToast(`${product.title} added to your wishlist`);
+        showToast(`${product.title} added to your wishlist`, "success", {
+          label: "View wishlist",
+          path: "/wishlist",
+        });
       }
     } catch (error) {
       showToast(
@@ -431,7 +478,12 @@ function Dashboard() {
       showToast(
         alreadyCompared
           ? "Product removed from comparison"
-          : `${product.title} added to comparison`
+          : `${product.title} added to comparison`,
+        "success",
+        {
+          label: "View comparison",
+          path: "/compare",
+        }
       );
     } catch (error) {
       console.error("Unable to save comparison list", error);
@@ -489,17 +541,13 @@ function Dashboard() {
     const partialBrandMatches = normalizedTerm.length >= 3
       ? availableBrands.filter((brand) => brand.toLowerCase().startsWith(normalizedTerm))
       : [];
-    const categoryMatch = searchCategories.find((category) =>
-      [category.label, ...category.terms].some(
-        (categoryTerm) => categoryTerm.toLowerCase() === normalizedTerm
-      )
+    const categoryMatch = displayedCategories.find(
+      (category) => category.label.toLowerCase() === normalizedTerm
     );
     const partialCategoryMatches = normalizedTerm.length >= 3
-      ? searchCategories.filter((category) =>
-        [category.label, ...category.terms].some(
-          (categoryTerm) => categoryTerm.toLowerCase().startsWith(normalizedTerm)
+      ? displayedCategories.filter((category) =>
+          category.label.toLowerCase().startsWith(normalizedTerm)
         )
-      )
       : [];
     const uniquePartialCategoryFilters = [
       ...new Set(partialCategoryMatches.map((category) => category.filterValue)),
@@ -542,7 +590,7 @@ function Dashboard() {
   }
 
   function selectCategory(category) {
-    navigate(`/products?category=${encodeURIComponent(category)}`);
+    navigate(`/products?category=${encodeURIComponent(category.filterValue)}`);
   }
 
   function shopForFibreBox() {
@@ -577,11 +625,11 @@ function Dashboard() {
           </button>
 
           <div className="header-actions">
-            <AccountMenu
+            <CartHeaderButton
+              className="header-cart"
               wishlistCount={wishlist.length}
               comparisonCount={comparison.length}
             />
-            <CartHeaderButton className="header-cart" />
           </div>
         </div>
       </header>
@@ -831,22 +879,41 @@ function Dashboard() {
               </div>
             </div>
 
-            <div className="category-row">
-              {categories.map(({ label, icon: Icon, image }) => (
-                <button
-                  type="button"
-                  className="category-item"
-                  key={label}
-                  onClick={() => selectCategory(label)}
-                >
-                  <span className="category-image">
-                    <img src={image} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
-                    <Icon className="category-fallback" size={27} />
-                  </span>
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
+            {displayedCategories.length > 0 ? (
+              <div className="category-row">
+                {displayedCategories.map((category) => (
+                  <button
+                    type="button"
+                    className="category-item"
+                    key={category.filterValue}
+                    onClick={() => selectCategory(category)}
+                  >
+                    <span className="category-image">
+                      <img
+                        src={category.image}
+                        alt=""
+                        loading="lazy"
+                        onError={(event) => {
+                          event.currentTarget.style.visibility = "hidden";
+                        }}
+                      />
+                      <Package className="category-fallback" size={27} />
+                    </span>
+                    <span>{category.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : categoriesLoading || productsLoading ? (
+              <div className="catalog-message">Loading categories…</div>
+            ) : categoriesError || productsError ? (
+              <div className="catalog-message error-message" role="alert">
+                {categoriesError || productsError}
+              </div>
+            ) : (
+              <div className="catalog-message">
+                No product categories are available.
+              </div>
+            )}
           </section>
 
           <section className="product-section" id="smartphones">
@@ -927,7 +994,7 @@ function Dashboard() {
                     navigate(`/products?brand=${encodeURIComponent(brand)}`);
                   }}
                 >
-                  <span className={`brand-emblem ${brand.toLowerCase()}`}>{brand === "Apple" ? "●" : brand[0]}</span>
+                  <span className={`brand-emblem ${brand.toLowerCase()}`}>{brand[0]}</span>
                   <strong>{brand}</strong>
                 </button>
               ))}
@@ -936,7 +1003,7 @@ function Dashboard() {
 
           <section className="product-section best-section" id="best-for-you">
             <div className="section-heading product-heading-row">
-              <h2>The best for you <button type="button" onClick={() => navigate("/products")}>View all</button></h2>
+              <h2>The best for you <button type="button" onClick={viewBestForYou}>View all</button></h2>
               <div className="filter-row">
                 {filters.map((brand) => (
                   <button
@@ -995,6 +1062,8 @@ function Dashboard() {
         <NotificationToast
           kind={toastKind}
           message={toast}
+          linkLabel={toastAction?.label}
+          onAction={() => toastAction && navigate(toastAction.path)}
           onDismiss={() => setToast("")}
         />
       )}
